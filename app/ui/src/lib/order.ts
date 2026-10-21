@@ -14,3 +14,17 @@ export function customOrderClips(clips: Clip[], collection: Collection): Clip[] 
   const stored = collection.order.flatMap((id) => byId.get(id) ?? []);
   return [...new Set([...stored, ...members])];
 }
+
+/**
+ * Writes `visible` (a reordering of the ids currently shown) back into the slots those ids
+ * occupy in `full`; ids that are hidden keep their absolute slot.
+ */
+export function mergeVisibleOrder(full: string[], visible: string[]): string[] {
+  const shown = new Set(visible);
+  const next = [...full];
+  let i = 0;
+  full.forEach((id, slot) => {
+    if (shown.has(id)) next[slot] = visible[i++]!;
+  });
+  return next;
+}

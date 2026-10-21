@@ -1,5 +1,8 @@
 import type { Clip, ClipStatus } from "@/api/types";
 
+/** Render status, or "disabled" for clips switched off regardless of their render status. */
+export type StatusFilter = ClipStatus | "disabled";
+
 export type ClipFilter = {
   collectionId: string | null;
   /** The selected season (UI identity only; it does not filter by itself). */
@@ -11,7 +14,7 @@ export type ClipFilter = {
    */
   seasonCollectionId: string | null;
   query: string;
-  status: ClipStatus | null;
+  status: StatusFilter | null;
 };
 
 /** Lowercases and strips diacritics so "León" and "leon" compare equal. */
@@ -29,7 +32,7 @@ export function filterClips(clips: Clip[], f: ClipFilter): Clip[] {
   return clips.filter((c) => {
     if (f.collectionId !== null && c.collection_id !== f.collectionId) return false;
     if (f.seasonCollectionId !== null && c.collection_id !== f.seasonCollectionId) return false;
-    if (f.status !== null && c.status !== f.status) return false;
+    if (f.status === "disabled" ? c.enabled : f.status !== null && c.status !== f.status) return false;
     if (words.length) {
       const haystack = foldText(`${c.title} ${c.source_name}`);
       if (!words.every((w) => haystack.includes(w))) return false;

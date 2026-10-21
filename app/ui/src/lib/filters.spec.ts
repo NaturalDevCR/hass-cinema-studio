@@ -78,3 +78,12 @@ describe("loudnessSpread", () => {
     expect(loudnessSpread([withLufs("a", -14)])).toEqual({ min: -14, max: -14, spread: 0 });
   });
 });
+
+describe("filterClips disabled status", () => {
+  const base = { collectionId: null, seasonId: null, seasonCollectionId: null, query: "" };
+  it("keeps only disabled clips for status 'disabled', whatever their render status", () => {
+    const clips = [makeClip({ id: "on" }), makeClip({ id: "off", enabled: false }), makeClip({ id: "off-failed", enabled: false, status: "failed" })];
+    expect(filterClips(clips, { ...base, status: "disabled" }).map((c) => c.id)).toEqual(["off", "off-failed"]);
+    expect(filterClips(clips, { ...base, status: "failed" }).map((c) => c.id)).toEqual(["off-failed"]);
+  });
+});

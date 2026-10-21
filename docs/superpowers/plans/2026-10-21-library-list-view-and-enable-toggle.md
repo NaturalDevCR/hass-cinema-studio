@@ -83,8 +83,8 @@ describe("prefs", () => {
     expect(readPref("k", ["grid", "list"] as const, "grid")).toBe("grid");
   });
   it("falls back when storage throws and never throws itself", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("blocked"); });
     expect(() => writePref("k", "list")).not.toThrow();
     expect(readPref("k", ["grid", "list"] as const, "grid")).toBe("grid");
   });
@@ -651,7 +651,7 @@ describe("LibraryView list view and enable toggles", () => {
     expect(second.wrapper.find('[data-test="clip-list"]').exists()).toBe(true);
     second.wrapper.unmount();
 
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("blocked"); });
     const third = await mountLibrary();
     expect(third.wrapper.find('[data-test="clip-list"]').exists()).toBe(false);
     vi.restoreAllMocks();
