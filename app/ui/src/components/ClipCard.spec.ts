@@ -49,6 +49,8 @@ describe("ClipCard", () => {
     await button.trigger("click");
     expect(wrapper.emitted("toggle-enabled")?.[0]).toEqual(["film"]);
     expect(wrapper.emitted("open")).toBeUndefined();
+    expect(button.attributes("disabled")).toBeUndefined();
+    expect(button.attributes("aria-pressed")).toBeUndefined();
     await wrapper.setProps({ clip: makeClip({ id: "film", title: "Film", enabled: false }), busy: true });
     expect(wrapper.get('[data-test="toggle-enabled"]').attributes("aria-label")).toBe("Enable Film");
     expect(wrapper.get('[data-test="toggle-enabled"]').attributes("disabled")).toBeDefined();
