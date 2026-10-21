@@ -1,31 +1,35 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { mdiFilmstripBox } from "@mdi/js";
+import { mdiFilmstripBox, mdiViewGridOutline, mdiViewListOutline } from "@mdi/js";
 import { ui, messageOf } from "@/api/client";
-import type { ClipStatus } from "@/api/types";
 import BulkBar from "@/components/BulkBar.vue";
 import ClipCard from "@/components/ClipCard.vue";
+import ClipRow from "@/components/ClipRow.vue";
 import CollectionChips from "@/components/CollectionChips.vue";
 import CustomOrderList from "@/components/CustomOrderList.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import Icon from "@/components/Icon.vue";
 import LoudnessStrip from "@/components/LoudnessStrip.vue";
 import ProfilePicker from "@/components/ProfilePicker.vue";
 import Sheet from "@/components/Sheet.vue";
+import { useClipEnabled } from "@/composables/useClipEnabled";
 import { useConfirm } from "@/composables/useConfirm";
 import { usePlayer } from "@/composables/usePlayer";
 import { useStudio } from "@/composables/useStudio";
 import { useToast } from "@/composables/useToast";
 import { filterClips } from "@/lib/filters";
+import type { StatusFilter } from "@/lib/filters";
 import { customOrderClips } from "@/lib/order";
+import { readPref, writePref } from "@/lib/prefs";
 import { useI18n } from "@/i18n";
 const { t } = useI18n(); const route = useRoute(); const router = useRouter();
-const { clips, collections, seasons, normProfiles, loaded, refreshClips, seasonById } = useStudio();
+const { clips, collections, seasons, normProfiles, loaded, refreshClips, seasonById, collectionById } = useStudio();
 const { confirm } = useConfirm(); const toast = useToast(); const player = usePlayer();
-const selectedCollection = ref<string | null>(null); const query = ref(""); const seasonId = ref<string | null>(null); const status = ref<ClipStatus | null>(null);
+const selectedCollection = ref<string | null>(null); const query = ref(""); const seasonId = ref<string | null>(null); const status = ref<StatusFilter | null>(null);
 const selected = ref<string[]>([]); const busy = ref(false); const sheet = ref<"move" | "normalize" | "level" | null>(null); const profileId = ref<string | null>(null); const destination = ref(""); const actionError = ref("");
 let debounce: ReturnType<typeof setTimeout> | undefined; let searchPending = false;
-watch(() => route.query, q => { selectedCollection.value = typeof q.collection === "string" ? q.collection : null; if (!searchPending) query.value = typeof q.q === "string" ? q.q : ""; seasonId.value = typeof q.season === "string" ? q.season : null; status.value = ["processing", "ready", "rendering", "failed"].includes(String(q.status)) ? q.status as ClipStatus : null; }, { immediate: true });
+watch(() => route.query, q => { selectedCollection.value = typeof q.collection === "string" ? q.collection : null; if (!searchPending) query.value = typeof q.q === "string" ? q.q : ""; seasonId.value = typeof q.season === "string" ? q.season : null; status.value = ["processing", "ready", "rendering", "failed", "disabled"].includes(String(q.status)) ? q.status as StatusFilter : null; }, { immediate: true });
 const seasonCollectionId = computed(() => seasonId.value ? seasonById(seasonId.value)?.collection_id ?? null : null);
 const filtered = computed(() => filterClips(clips.value, { collectionId: selectedCollection.value, seasonId: seasonId.value, seasonCollectionId: seasonCollectionId.value, query: query.value, status: status.value }));
 const counts = computed(() => Object.fromEntries(collections.value.map(c => [c.id, clips.value.filter(x => x.collection_id === c.id).length])));
@@ -35,7 +39,13 @@ const customClips = computed(() => selectedCollectionModel.value ? customOrderCl
 // Keep the shared collection in step with the saved order, so a later clip refresh rebuilds the list from it.
 function savedOrder(id: string, order: string[]) { collections.value = collections.value.map(c => c.id === id ? { ...c, order } : c); }
 const seasonOptions = computed(() => [{ id: "", name: t("common.all") }, ...seasons.value]);
-const statuses: (ClipStatus | "")[] = ["", "ready", "processing", "rendering", "failed"];
+const statuses: (StatusFilter | "")[] = ["", "ready", "processing", "rendering", "failed", "disabled"];
+const VIEW_KEY = "cinema-studio.library.view";
+const view = ref(readPref(VIEW_KEY, ["grid", "list"] as const, "grid"));
+// Switching layouts unmounts the element hosting the shared preview video.
+function setView(next: "grid" | "list") { if (view.value === next) return; player.stop(); view.value = next; writePref(VIEW_KEY, next); }
+const clipEnabled = useClipEnabled();
+function toggleEnabled(id: string) { const clip = clips.value.find(c => c.id === id); if (clip) void clipEnabled.toggle(clip); }
 // Typed text is the source of truth while the debounce is pending: other filters merge it into
 // their URL update, and the route watcher never copies a stale `q` back over the input.
 function updateQuery(patch: Record<string, string | null>) {
@@ -55,6 +65,7 @@ async function runAction(action: string) {
   if (action === "move") { destination.value = collections.value[0]?.id ?? ""; sheet.value = "move"; return; }
   if (action === "normalize") { profileId.value = null; sheet.value = "normalize"; return; }
   if (action === "delete" && !(await confirm({ title: t("library.deleteTitle"), message: t("library.deleteMessage", { n: selected.value.length }), danger: true }))) return;
+  if (action === "disable" && !(await clipEnabled.confirmDisable(selected.value))) return;
   busy.value = true;
   try {
     if (action === "delete") { for (const id of selected.value) await ui.clips.remove(id); }
@@ -82,10 +93,11 @@ onBeforeUnmount(() => { clearTimeout(debounce); player.stop(); });
     <template v-if="loaded">
       <template v-if="clips.length">
         <CollectionChips :collections="collections" :model-value="selectedCollection" :counts="counts" :total="clips.length" @update:model-value="chooseCollection" />
-        <div class="flex flex-col gap-2 sm:flex-row"><input class="field min-w-0 flex-1" type="search" :value="query" :placeholder="t('library.search')" @input="updateSearch(($event.target as HTMLInputElement).value)" /><select class="field sm:w-48 sm:flex-none" :value="seasonId ?? ''" :aria-label="t('library.season')" @change="seasonId = ($event.target as HTMLSelectElement).value || null; selectedCollection = null; updateQuery({ season: seasonId, collection: null })"><option v-for="season in seasonOptions" :key="season.id" :value="season.id">{{ season.name }}</option></select><select class="field sm:w-48 sm:flex-none" :value="status ?? ''" :aria-label="t('library.status')" @change="status = (($event.target as HTMLSelectElement).value || null) as ClipStatus | null; updateQuery({ status })"><option v-for="value in statuses" :key="value" :value="value">{{ value ? t(`status.${value}`) : t('library.anyStatus') }}</option></select></div>
+        <div class="flex flex-col gap-2 sm:flex-row"><input class="field min-w-0 flex-1" type="search" :value="query" :placeholder="t('library.search')" @input="updateSearch(($event.target as HTMLInputElement).value)" /><select class="field sm:w-48 sm:flex-none" :value="seasonId ?? ''" :aria-label="t('library.season')" @change="seasonId = ($event.target as HTMLSelectElement).value || null; selectedCollection = null; updateQuery({ season: seasonId, collection: null })"><option v-for="season in seasonOptions" :key="season.id" :value="season.id">{{ season.name }}</option></select><select class="field sm:w-48 sm:flex-none" :value="status ?? ''" :aria-label="t('library.status')" @change="status = (($event.target as HTMLSelectElement).value || null) as StatusFilter | null; updateQuery({ status })"><option v-for="value in statuses" :key="value" :value="value">{{ value === 'disabled' ? t('library.disabled') : value ? t(`status.${value}`) : t('library.anyStatus') }}</option></select><div class="flex shrink-0 gap-1" role="group" :aria-label="t('library.view.list')"><button data-test="view-grid" class="btn" :aria-pressed="view === 'grid'" :aria-label="t('library.view.grid')" @click="setView('grid')"><Icon :path="mdiViewGridOutline" /></button><button data-test="view-list" class="btn" :aria-pressed="view === 'list'" :aria-label="t('library.view.list')" @click="setView('list')"><Icon :path="mdiViewListOutline" /></button></div></div>
         <LoudnessStrip v-if="selectedCollectionModel" :clips="collectionClips" :collection-name="selectedCollectionModel.name" @level="levelCollection" />
         <CustomOrderList v-if="selectedCollectionModel?.playback_mode === 'custom'" :collection-id="selectedCollectionModel.id" :clips="customClips" @update:order="ids => savedOrder(selectedCollectionModel!.id, ids)" />
-        <div v-if="filtered.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"><ClipCard v-for="clip in filtered" :key="clip.id" :clip="clip" :selected="selected.includes(clip.id)" :selecting="selected.length > 0" :playing="player.currentId.value === clip.id && player.playing.value" @open="open" @play="play" @select="toggleSelect" /></div>
+        <div v-if="filtered.length && view === 'grid'" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"><ClipCard v-for="clip in filtered" :key="clip.id" :clip="clip" :selected="selected.includes(clip.id)" :selecting="selected.length > 0" :playing="player.currentId.value === clip.id && player.playing.value" :busy="clipEnabled.isPending(clip.id)" @open="open" @play="play" @select="toggleSelect" @toggle-enabled="toggleEnabled" /></div>
+        <div v-else-if="filtered.length" data-test="clip-list" class="space-y-1"><ClipRow v-for="clip in filtered" :key="clip.id" :clip="clip" :collection="collectionById(clip.collection_id)" :selected="selected.includes(clip.id)" :busy="clipEnabled.isPending(clip.id)" @open="open" @select="toggleSelect" @toggle-enabled="toggleEnabled" /></div>
         <EmptyState v-else :icon="mdiFilmstripBox" :title="t('library.noMatches')" :description="t('library.clearFilters')"><button class="btn" @click="selectedCollection = null; query = ''; seasonId = null; status = null; void router.replace({ query: {} })">{{ t('library.clear') }}</button></EmptyState>
       </template>
       <EmptyState v-else :icon="mdiFilmstripBox" :title="t('library.empty.title')" :description="t('library.empty.body')"><RouterLink class="btn" to="/upload">{{ t('library.upload') }}</RouterLink><RouterLink class="btn" to="/system?section=import">{{ t('library.import') }}</RouterLink></EmptyState>

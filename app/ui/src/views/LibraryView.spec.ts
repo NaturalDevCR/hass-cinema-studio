@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
     normProfiles: { list: vi.fn(), apply: vi.fn() },
     procProfiles: { list: vi.fn() },
     assets: { list: vi.fn() },
-    clips: { list: vi.fn(), bulk: vi.fn(), rerender: vi.fn(), remove: vi.fn() },
+    clips: { list: vi.fn(), bulk: vi.fn(), rerender: vi.fn(), remove: vi.fn(), update: vi.fn() },
   },
 }));
 vi.mock("@/api/client", async (importOriginal) => ({
@@ -46,6 +46,7 @@ async function select(wrapper: ReturnType<typeof mount>, ...titles: string[]) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   vi.clearAllMocks();
   useI18n().setLocale("en");
   mocks.ui.state.mockResolvedValue(makeState());
@@ -123,6 +124,8 @@ describe("LibraryView bulk actions", () => {
     await select(wrapper, "Alpha", "Beta");
     await wrapper.get(`[data-test="action-${action}"]`).trigger("click");
     await flushPromises();
+    // Disabling both clips of `regular` leaves it with none enabled, so the guard asks first.
+    if (action === "disable") { useConfirm().answer(true); await flushPromises(); }
     expect(mocks.ui.clips.bulk).toHaveBeenCalledWith({ ids: ["a", "b"], set: { enabled } });
   });
 
@@ -205,5 +208,54 @@ describe("LibraryView custom order", () => {
     await useStudio().refreshClips();
     await flushPromises();
     expect(orderTitles(wrapper)).toEqual(["Alpha", "Beta"]);
+  });
+});
+
+describe("LibraryView list view and enable toggles", () => {
+  it("switches to the list, remembers it, and falls back to the grid when storage fails", async () => {
+    const first = await mountLibrary();
+    expect(first.wrapper.find('[data-test="clip-list"]').exists()).toBe(false);
+    await first.wrapper.get('[data-test="view-list"]').trigger("click");
+    expect(first.wrapper.findAll('[data-test="clip-row"]')).toHaveLength(3);
+    expect(first.wrapper.get('[data-test="view-list"]').attributes("aria-pressed")).toBe("true");
+    first.wrapper.unmount();
+
+    const second = await mountLibrary();
+    expect(second.wrapper.find('[data-test="clip-list"]').exists()).toBe(true);
+    second.wrapper.unmount();
+
+    vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    const third = await mountLibrary();
+    expect(third.wrapper.find('[data-test="clip-list"]').exists()).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it("toggles a clip from the list once the App accepts", async () => {
+    localStorage.setItem("cinema-studio.library.view", "list");
+    mocks.ui.clips.update.mockResolvedValue({ ...clips[0], enabled: false });
+    const { wrapper } = await mountLibrary();
+    await wrapper.findAll('[data-test="clip-row"]')[0]!.get('[data-test="enabled-switch"]').trigger("click");
+    await flushPromises();
+    expect(mocks.ui.clips.update).toHaveBeenCalledWith("a", { enabled: false });
+    expect(wrapper.findAll('[data-test="clip-row"]')[0]!.classes()).toContain("opacity-60");
+  });
+
+  it("filters disabled clips with ?status=disabled", async () => {
+    mocks.ui.clips.list.mockResolvedValue([clips[0], { ...clips[1], enabled: false }, clips[2]]);
+    const { wrapper } = await mountLibrary("/?status=disabled");
+    expect(wrapper.findAll("article").length).toBe(1);
+    expect(wrapper.text()).toContain("Beta");
+  });
+
+  it("asks before a bulk disable empties a collection", async () => {
+    const { wrapper } = await mountLibrary();
+    await select(wrapper, "Alpha", "Beta");
+    const pending = wrapper.get('[data-test="action-disable"]').trigger("click");
+    await flushPromises();
+    expect(useConfirm().request.value?.danger).toBe(true);
+    useConfirm().answer(false);
+    await pending;
+    await flushPromises();
+    expect(mocks.ui.clips.bulk).not.toHaveBeenCalled();
   });
 });
