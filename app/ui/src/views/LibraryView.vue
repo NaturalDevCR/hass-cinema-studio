@@ -17,6 +17,7 @@ import { usePlayer } from "@/composables/usePlayer";
 import { useStudio } from "@/composables/useStudio";
 import { useToast } from "@/composables/useToast";
 import { filterClips } from "@/lib/filters";
+import { customOrderClips } from "@/lib/order";
 import { useI18n } from "@/i18n";
 const { t } = useI18n(); const route = useRoute(); const router = useRouter();
 const { clips, collections, seasons, normProfiles, loaded, refreshClips, seasonById } = useStudio();
@@ -30,6 +31,9 @@ const filtered = computed(() => filterClips(clips.value, { collectionId: selecte
 const counts = computed(() => Object.fromEntries(collections.value.map(c => [c.id, clips.value.filter(x => x.collection_id === c.id).length])));
 const selectedCollectionModel = computed(() => collections.value.find(c => c.id === selectedCollection.value));
 const collectionClips = computed(() => selectedCollection.value ? clips.value.filter(c => c.collection_id === selectedCollection.value) : []);
+const customClips = computed(() => selectedCollectionModel.value ? customOrderClips(clips.value, selectedCollectionModel.value) : []);
+// Keep the shared collection in step with the saved order, so a later clip refresh rebuilds the list from it.
+function savedOrder(id: string, order: string[]) { collections.value = collections.value.map(c => c.id === id ? { ...c, order } : c); }
 const seasonOptions = computed(() => [{ id: "", name: t("common.all") }, ...seasons.value]);
 const statuses: (ClipStatus | "")[] = ["", "ready", "processing", "rendering", "failed"];
 // Typed text is the source of truth while the debounce is pending: other filters merge it into
@@ -80,7 +84,7 @@ onBeforeUnmount(() => { clearTimeout(debounce); player.stop(); });
         <CollectionChips :collections="collections" :model-value="selectedCollection" :counts="counts" :total="clips.length" @update:model-value="chooseCollection" />
         <div class="flex flex-col gap-2 sm:flex-row"><input class="field min-w-0 flex-1" type="search" :value="query" :placeholder="t('library.search')" @input="updateSearch(($event.target as HTMLInputElement).value)" /><select class="field sm:w-48 sm:flex-none" :value="seasonId ?? ''" :aria-label="t('library.season')" @change="seasonId = ($event.target as HTMLSelectElement).value || null; selectedCollection = null; updateQuery({ season: seasonId, collection: null })"><option v-for="season in seasonOptions" :key="season.id" :value="season.id">{{ season.name }}</option></select><select class="field sm:w-48 sm:flex-none" :value="status ?? ''" :aria-label="t('library.status')" @change="status = (($event.target as HTMLSelectElement).value || null) as ClipStatus | null; updateQuery({ status })"><option v-for="value in statuses" :key="value" :value="value">{{ value ? t(`status.${value}`) : t('library.anyStatus') }}</option></select></div>
         <LoudnessStrip v-if="selectedCollectionModel" :clips="collectionClips" :collection-name="selectedCollectionModel.name" @level="levelCollection" />
-        <CustomOrderList v-if="selectedCollectionModel?.playback_mode === 'custom'" :collection-id="selectedCollectionModel.id" :clips="collectionClips" />
+        <CustomOrderList v-if="selectedCollectionModel?.playback_mode === 'custom'" :collection-id="selectedCollectionModel.id" :clips="customClips" @update:order="ids => savedOrder(selectedCollectionModel!.id, ids)" />
         <div v-if="filtered.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"><ClipCard v-for="clip in filtered" :key="clip.id" :clip="clip" :selected="selected.includes(clip.id)" :selecting="selected.length > 0" :playing="player.currentId.value === clip.id && player.playing.value" @open="open" @play="play" @select="toggleSelect" /></div>
         <EmptyState v-else :icon="mdiFilmstripBox" :title="t('library.noMatches')" :description="t('library.clearFilters')"><button class="btn" @click="selectedCollection = null; query = ''; seasonId = null; status = null; void router.replace({ query: {} })">{{ t('library.clear') }}</button></EmptyState>
       </template>

@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Library: a custom collection now lists its clips in the saved playback order (the same order the integration plays, with clips not yet placed after them by name). Before, the list showed the catalog order after every reload or clip refresh, so a saved order looked lost.
+
 ## 0.1.1
 
 - Fix 4K renders with intro/outro running out of memory: each segment now uses separate video and audio inputs, the encoder thread count is configurable (`encoder_threads`, default 4) and the runtime moves to FFmpeg 8.1 (Alpine 3.24). Media processes are the preferred victims of the kernel's out-of-memory killer.

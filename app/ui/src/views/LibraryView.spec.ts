@@ -7,13 +7,14 @@ import { usePlayer } from "@/composables/usePlayer";
 import { useStudio } from "@/composables/useStudio";
 import { useI18n } from "@/i18n";
 import { createAppRouter } from "@/router";
+import CustomOrderList from "@/components/CustomOrderList.vue";
 import { makeClip, makeCollection, makeNormProfile } from "@/test/factories";
 import { makeState } from "@/test/system";
 
 const mocks = vi.hoisted(() => ({
   ui: {
     state: vi.fn(),
-    collections: { list: vi.fn() },
+    collections: { list: vi.fn(), order: vi.fn() },
     seasons: { list: vi.fn() },
     normProfiles: { list: vi.fn(), apply: vi.fn() },
     procProfiles: { list: vi.fn() },
@@ -172,5 +173,37 @@ describe("LibraryView bulk actions", () => {
     await flushPromises();
     expect(mocks.ui.clips.remove.mock.calls.map((c) => c[0])).toEqual(["a", "b"]);
     expect(wrapper.find('[role="toolbar"]').exists()).toBe(false);
+  });
+});
+
+describe("LibraryView custom order", () => {
+  const orderTitles = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.getComponent(CustomOrderList).findAll("li").map((li) => li.find(".truncate").text());
+
+  beforeEach(() => {
+    mocks.ui.collections.list.mockResolvedValue([makeCollection({ id: "regular", playback_mode: "custom", order: ["b", "a"] })]);
+  });
+
+  it("shows the stored custom order after a reload", async () => {
+    const { wrapper } = await mountLibrary("/?collection=regular");
+    expect(orderTitles(wrapper)).toEqual(["Beta", "Alpha"]);
+  });
+
+  it("puts clips missing from the stored order after it, by sort key, like playback does", async () => {
+    mocks.ui.clips.list.mockResolvedValue([makeClip({ id: "z", title: "Zed" }), ...clips, makeClip({ id: "m", title: "Mid" })]);
+    const { wrapper } = await mountLibrary("/?collection=regular");
+    expect(orderTitles(wrapper)).toEqual(["Beta", "Alpha", "Mid", "Zed"]);
+  });
+
+  it("keeps a saved reorder when the clip list refreshes", async () => {
+    mocks.ui.collections.order.mockResolvedValue(makeCollection({ id: "regular", playback_mode: "custom", order: ["a", "b"] }));
+    const { wrapper } = await mountLibrary("/?collection=regular");
+    await wrapper.get('[data-test="up-a"]').trigger("click");
+    await flushPromises();
+    expect(mocks.ui.collections.order).toHaveBeenCalledWith("regular", ["a", "b"]);
+    mocks.ui.clips.list.mockResolvedValue(clips.map((c) => ({ ...c })));
+    await useStudio().refreshClips();
+    await flushPromises();
+    expect(orderTitles(wrapper)).toEqual(["Alpha", "Beta"]);
   });
 });
