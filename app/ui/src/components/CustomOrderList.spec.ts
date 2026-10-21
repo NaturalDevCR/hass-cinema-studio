@@ -67,6 +67,12 @@ describe("CustomOrderList", () => {
     expect(positions(wrapper)).toEqual(["1", "—", "2", "3"]);
   });
 
+  it("numbers only playable clips: an enabled clip without a render gets no position", () => {
+    const wrapper = mount(CustomOrderList, { props: { collectionId: "c", clips: [makeClip({ id: "a" }), makeClip({ id: "b", render: null }), makeClip({ id: "c" })] } });
+    expect(titles(wrapper)).toEqual(["a", "b", "c"]);
+    expect(positions(wrapper)).toEqual(["1", "—", "2"]);
+  });
+
   it("hides disabled clips, remembers it, and keeps their slot when reordering", async () => {
     const wrapper = mount(CustomOrderList, { props: { collectionId: "c", clips: mixed() } });
     await wrapper.get('[data-test="show-disabled"]').setValue(false);

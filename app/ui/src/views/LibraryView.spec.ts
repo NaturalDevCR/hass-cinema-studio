@@ -212,6 +212,8 @@ describe("LibraryView custom order", () => {
 });
 
 describe("LibraryView list view and enable toggles", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it("switches to the list, remembers it, and falls back to the grid when storage fails", async () => {
     const first = await mountLibrary();
     expect(first.wrapper.find('[data-test="clip-list"]').exists()).toBe(false);
@@ -227,7 +229,24 @@ describe("LibraryView list view and enable toggles", () => {
     vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("blocked"); });
     const third = await mountLibrary();
     expect(third.wrapper.find('[data-test="clip-list"]').exists()).toBe(false);
-    vi.restoreAllMocks();
+    third.wrapper.unmount();
+  });
+
+  it("stops the preview when its clip leaves the filtered list", async () => {
+    mocks.ui.clips.list.mockResolvedValue([clips[0], { ...clips[1], enabled: false }, clips[2]]);
+    mocks.ui.clips.update.mockResolvedValue(clips[1]);
+    const { wrapper } = await mountLibrary("/?status=disabled");
+    usePlayer().toggle("b", "x");
+    expect(usePlayer().currentId.value).toBe("b");
+    await wrapper.get('[data-test="toggle-enabled"]').trigger("click");
+    await flushPromises();
+    expect(mocks.ui.clips.update).toHaveBeenCalledWith("b", { enabled: true });
+    expect(usePlayer().currentId.value).toBeNull();
+  });
+
+  it("labels the view switch neutrally", async () => {
+    const { wrapper } = await mountLibrary();
+    expect(wrapper.get('[data-test="view-grid"]').element.parentElement!.getAttribute("aria-label")).toBe("View");
   });
 
   it("toggles a clip from the list once the App accepts", async () => {

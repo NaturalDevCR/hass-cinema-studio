@@ -140,6 +140,7 @@ export const es: Record<keyof typeof en, string> = {
   "library.mode.custom": "Personalizado",
   "library.view.grid": "Vista de cuadrícula",
   "library.view.list": "Vista de lista",
+  "library.view.label": "Vista",
   "library.enable": "Activar {title}",
   "library.disable": "Desactivar {title}",
   "library.enabledFor": "{title} activo",

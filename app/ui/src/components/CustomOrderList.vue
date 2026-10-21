@@ -6,9 +6,9 @@ const SHOW_KEY = "cinema-studio.order.showDisabled";
 const showDisabled = ref(readPref(SHOW_KEY, ["1", "0"] as const, "1") === "1");
 function setShowDisabled(value: boolean) { showDisabled.value = value; writePref(SHOW_KEY, value ? "1" : "0"); }
 const byId = computed(() => new Map(props.clips.map(c => [c.id, c])));
-// Only enabled clips play, so only they get a position; hidden ones keep their slot in `ids`.
+// Only enabled clips with a render play, so only they get a position; hidden ones keep their slot in `ids`.
 const visible = computed(() => showDisabled.value ? ids.value : ids.value.filter(id => byId.value.get(id)?.enabled !== false));
-const positions = computed(() => { const out = new Map<string, number>(); let n = 0; for (const id of ids.value) if (byId.value.get(id)?.enabled !== false) out.set(id, ++n); return out; });
+const positions = computed(() => { const out = new Map<string, number>(); let n = 0; for (const id of ids.value) { const c = byId.value.get(id); if (c?.enabled && c.render !== null) out.set(id, ++n); } return out; });
 // The new order is only shown once the integration accepted it; a failure leaves the list as it was.
 async function persist(nextVisible: string[]) {
   if (saving) return;

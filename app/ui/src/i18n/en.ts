@@ -139,6 +139,7 @@ export const en = {
   "library.mode.custom": "Custom",
   "library.view.grid": "Grid view",
   "library.view.list": "List view",
+  "library.view.label": "View",
   "library.enable": "Enable {title}",
   "library.disable": "Disable {title}",
   "library.enabledFor": "{title} enabled",

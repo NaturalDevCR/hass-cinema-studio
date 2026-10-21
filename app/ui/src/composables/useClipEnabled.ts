@@ -9,11 +9,14 @@ import { useToast } from "./useToast";
 // Shared across every list, so a pending toggle blocks the same clip everywhere.
 const pending = ref<Set<string>>(new Set());
 
-/** Collections that would be left with no enabled clip if `ids` were disabled. */
+// The bar plays only clips that are enabled and have a published render.
+const playable = (c: Clip): boolean => c.enabled && c.render !== null;
+
+/** Collections that would be left with nothing playable if `ids` were disabled. */
 export function emptiedCollections(clips: Clip[], ids: string[]): string[] {
   const off = new Set(ids);
-  const affected = new Set(clips.filter((c) => off.has(c.id) && c.enabled).map((c) => c.collection_id));
-  return [...affected].filter((id) => !clips.some((c) => c.collection_id === id && c.enabled && !off.has(c.id)));
+  const affected = new Set(clips.filter((c) => off.has(c.id) && playable(c)).map((c) => c.collection_id));
+  return [...affected].filter((id) => !clips.some((c) => c.collection_id === id && playable(c) && !off.has(c.id)));
 }
 
 function setPending(id: string, on: boolean): void {
@@ -25,7 +28,7 @@ function setPending(id: string, on: boolean): void {
 
 /**
  * One-click enable/disable. The new state is shown only once the App accepted it, and turning
- * off a collection's last enabled clip asks first: selection would fail and fall back.
+ * off a collection's last playable clip asks first: selection would fail and fall back.
  */
 export function useClipEnabled() {
   const { clips, collectionById } = useStudio();

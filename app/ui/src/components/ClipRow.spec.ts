@@ -20,6 +20,14 @@ describe("ClipRow", () => {
     expect(wrapper.text()).toContain("Failed");
   });
 
+  it("repeats the badges under the title for small screens", () => {
+    const wrapper = mount(ClipRow, { props: { clip: makeClip({ id: "film", title: "Film", render_pending: true, needs_source: true, status: "failed" }) } });
+    const block = wrapper.get('[data-test="open"]').element.parentElement!;
+    expect(block.querySelector('[data-test="pending"]')).not.toBeNull();
+    expect(block.querySelector('[data-test="needs-source"]')).not.toBeNull();
+    expect(block.textContent).toContain("Failed");
+  });
+
   it("opens on row click and emits select and toggle-enabled without opening", async () => {
     const wrapper = mount(ClipRow, { props: { clip: makeClip({ id: "film", title: "Film" }) } });
     // The first <div> inside the row is the clickable line (the preview panel comes after it).

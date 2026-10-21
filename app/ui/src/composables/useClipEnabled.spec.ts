@@ -18,6 +18,13 @@ describe("emptiedCollections", () => {
     expect(emptiedCollections(clips, ["c"])).toEqual(["x"]);
     expect(emptiedCollections(clips, ["d"])).toEqual([]);
   });
+
+  it("counts only playable clips: enabled and with a published render", () => {
+    const clips = [makeClip({ id: "ready" }), makeClip({ id: "unrendered", render: null })];
+    expect(emptiedCollections(clips, ["ready"])).toEqual(["regular"]);
+    expect(emptiedCollections(clips, ["unrendered"])).toEqual([]);
+    expect(emptiedCollections(clips, ["ready", "unrendered"])).toEqual(["regular"]);
+  });
 });
 
 describe("useClipEnabled", () => {
