@@ -1,3 +1,10 @@
+## 0.1.3
+
+- Library: switch between the grid and a compact list (title, collection, duration, content, loudness, status). The choice is remembered in this browser. Playing a clip in the list opens the video under its row.
+- Enable or disable a clip in one click from the card, the list row or the custom order list, without deleting it. A new "Disabled" status filter lists them. Turning off a collection's last playable clip asks first.
+- Custom order list: positions count only the clips that will play, and disabled clips can be shown or hidden; hidden clips keep their place in the order.
+- A preview stops when its clip leaves the current list.
+
 ## 0.1.2
 
 - Library: a custom collection now lists its clips in the saved playback order (the same order the integration plays, with clips not yet placed after them by name). Before, the list showed the catalog order after every reload or clip refresh, so a saved order looked lost.

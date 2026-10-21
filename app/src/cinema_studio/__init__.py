@@ -1,3 +1,3 @@
 """Cinema Studio: the Supervisor App behind the cinema_studio integration."""
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
