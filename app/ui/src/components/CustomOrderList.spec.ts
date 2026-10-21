@@ -4,14 +4,14 @@ import CustomOrderList from "./CustomOrderList.vue";
 import { useToast } from "@/composables/useToast";
 import { makeClip } from "@/test/factories";
 
-const { order } = vi.hoisted(() => ({ order: vi.fn() }));
-vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/client")>()), ui: { collections: { order } } }));
+const { order, update } = vi.hoisted(() => ({ order: vi.fn(), update: vi.fn() }));
+vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/client")>()), ui: { collections: { order }, clips: { update } } }));
 
 const clips = () => ["a", "b", "c"].map((id) => makeClip({ id }));
 const titles = (wrapper: ReturnType<typeof mount>) => wrapper.findAll("li").map((li) => li.find(".truncate").text());
 
 describe("CustomOrderList", () => {
-  beforeEach(() => { order.mockReset(); order.mockResolvedValue({}); useToast().toasts.value = []; });
+  beforeEach(() => { localStorage.clear(); update.mockReset(); order.mockReset(); order.mockResolvedValue({}); useToast().toasts.value = []; });
 
   it("moves a clip up, emits order, and persists through the client", async () => {
     const wrapper = mount(CustomOrderList, { props: { collectionId: "c", clips: clips().slice(0, 2) } });
@@ -56,5 +56,35 @@ describe("CustomOrderList", () => {
     resolve();
     await flushPromises();
     expect(titles(wrapper)).toEqual(["b", "a"]);
+  });
+
+  const mixed = () => [makeClip({ id: "a" }), makeClip({ id: "b", enabled: false }), makeClip({ id: "c" }), makeClip({ id: "d" })];
+  const positions = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-test^="position-"]').map((p) => p.text());
+
+  it("numbers only enabled clips, in playback order", () => {
+    const wrapper = mount(CustomOrderList, { props: { collectionId: "c", clips: mixed() } });
+    expect(titles(wrapper)).toEqual(["a", "b", "c", "d"]);
+    expect(positions(wrapper)).toEqual(["1", "—", "2", "3"]);
+  });
+
+  it("hides disabled clips, remembers it, and keeps their slot when reordering", async () => {
+    const wrapper = mount(CustomOrderList, { props: { collectionId: "c", clips: mixed() } });
+    await wrapper.get('[data-test="show-disabled"]').setValue(false);
+    expect(titles(wrapper)).toEqual(["a", "c", "d"]);
+    expect(localStorage.getItem("cinema-studio.order.showDisabled")).toBe("0");
+    await wrapper.get('[data-test="up-d"]').trigger("click");
+    await flushPromises();
+    expect(order).toHaveBeenCalledWith("c", ["a", "b", "d", "c"]);
+    expect(titles(wrapper)).toEqual(["a", "d", "c"]);
+    const again = mount(CustomOrderList, { props: { collectionId: "c", clips: mixed() } });
+    expect(titles(again)).toEqual(["a", "c", "d"]);
+  });
+
+  it("toggles a clip from its row", async () => {
+    update.mockResolvedValue(makeClip({ id: "b" }));
+    const wrapper = mount(CustomOrderList, { props: { collectionId: "c", clips: mixed() } });
+    await wrapper.findAll("li")[1]!.get('[data-test="enabled-switch"]').trigger("click");
+    await flushPromises();
+    expect(update).toHaveBeenCalledWith("b", { enabled: true });
   });
 });
