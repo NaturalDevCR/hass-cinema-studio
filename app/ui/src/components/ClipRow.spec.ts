@@ -26,6 +26,11 @@ describe("ClipRow", () => {
     expect(block.querySelector('[data-test="pending"]')).not.toBeNull();
     expect(block.querySelector('[data-test="needs-source"]')).not.toBeNull();
     expect(block.textContent).toContain("Failed");
+    const [mobileBadge, desktopBadge] = wrapper.findAll('[data-test="pending"]');
+    expect(mobileBadge.element.parentElement!.classList).toContain("sm:hidden");
+    expect(desktopBadge.element.parentElement!.classList).toContain("hidden");
+    expect(desktopBadge.element.parentElement!.classList).toContain("sm:flex");
+    expect(wrapper.get('[data-test="pending"]').classes()).toContain("text-white");
   });
 
   it("opens on row click and emits select and toggle-enabled without opening", async () => {

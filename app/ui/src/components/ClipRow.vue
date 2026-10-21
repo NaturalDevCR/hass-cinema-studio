@@ -24,7 +24,7 @@ function play() { player.toggle(props.clip.id, mediaUrl(props.clip.id, "render",
       <button data-test="select" role="checkbox" :aria-checked="selected" :aria-label="t('library.select', { title: clip.title })" class="grid size-8 shrink-0 place-items-center" @click.stop="emit('select', clip.id)"><Icon :path="selected ? mdiCheckCircle : mdiCheckboxBlankCircleOutline" /></button>
       <button v-if="!active" data-test="play" class="grid size-8 shrink-0 place-items-center rounded-full bg-hover disabled:opacity-50" :aria-label="t('library.play', { title: clip.title })" :disabled="!clip.render" @click.stop="play"><Icon :path="mdiPlay" :size="20" /></button>
       <button v-else data-test="close-preview" class="grid size-8 shrink-0 place-items-center rounded-full bg-hover" :aria-label="t('library.stop', { title: clip.title })" @click.stop="player.stop()"><Icon :path="mdiClose" :size="20" /></button>
-      <div class="min-w-0 flex-1">
+      <div class="min-w-[8rem] flex-1">
         <button data-test="open" class="block max-w-full truncate text-left font-medium" @click.stop="emit('open', clip.id)">{{ clip.title }}</button>
         <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted tabular-nums sm:hidden"><span>{{ duration }}</span><span>{{ lufs }}</span><ClipBadges :clip="clip" /></span>
       </div>
