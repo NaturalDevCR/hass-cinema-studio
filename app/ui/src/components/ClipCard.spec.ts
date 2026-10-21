@@ -1,10 +1,13 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "@/composables/usePlayer";
+import { useI18n } from "@/i18n";
 import ClipCard from "./ClipCard.vue";
 import { makeClip } from "@/test/factories";
 
 describe("ClipCard", () => {
+  beforeEach(() => useI18n().setLocale("en"));
+
   it("renders metadata and state badges, and emits open, play and select", async () => {
     const wrapper = mount(ClipCard, { props: { clip: makeClip({ id: "film", render_pending: true, needs_source: true }), selected: false, selecting: false, playing: false } });
     expect(wrapper.text()).toContain("0:12.0");
@@ -37,6 +40,18 @@ describe("ClipCard", () => {
     const next = makeClip({ id: "film" });
     await wrapper.setProps({ clip: { ...next, render: { ...next.render!, id: "another-render" } } });
     expect(wrapper.get("img").attributes("src")).not.toBe(first);
+  });
+
+  it("offers enable/disable on the poster and emits toggle-enabled", async () => {
+    const wrapper = mount(ClipCard, { props: { clip: makeClip({ id: "film", title: "Film" }) } });
+    const button = wrapper.get('[data-test="toggle-enabled"]');
+    expect(button.attributes("aria-label")).toBe("Disable Film");
+    await button.trigger("click");
+    expect(wrapper.emitted("toggle-enabled")?.[0]).toEqual(["film"]);
+    expect(wrapper.emitted("open")).toBeUndefined();
+    await wrapper.setProps({ clip: makeClip({ id: "film", title: "Film", enabled: false }), busy: true });
+    expect(wrapper.get('[data-test="toggle-enabled"]').attributes("aria-label")).toBe("Enable Film");
+    expect(wrapper.get('[data-test="toggle-enabled"]').attributes("disabled")).toBeDefined();
   });
 
   describe("long press and inline preview", () => {
