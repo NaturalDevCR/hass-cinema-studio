@@ -81,4 +81,4 @@ def test_docs_and_changelog_cover_required_topics() -> None:
     docs = (APP / "DOCS.md").read_text()
     for topic in ("cinema_studio.import_legacy", "/media", "8099", "Backups"):
         assert topic in docs
-    assert (APP / "CHANGELOG.md").read_text().startswith("## 0.1.3")
+    assert (APP / "CHANGELOG.md").read_text().startswith("## 0.1.4")

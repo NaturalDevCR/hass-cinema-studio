@@ -1,5 +1,5 @@
 name: Cinema Studio
-version: 0.1.3
+version: 0.1.4
 slug: cinema_studio
 description: Import, edit, render and organize cinema clips for Home Assistant
 url: https://github.com/NaturalDevCR/hass-cinema-studio

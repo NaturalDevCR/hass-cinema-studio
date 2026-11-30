@@ -1,3 +1,7 @@
+## 0.1.4
+
+- Integration: find the Cinema Studio device through its config entry instead of the deprecated `device_registry.async_get_device`, which stops working in Home Assistant 2027.8.
+
 ## 0.1.3
 
 - Library: switch between the grid and a compact list (title, collection, duration, content, loudness, status). The choice is remembered in this browser. Playing a clip in the list opens the video under its row.
