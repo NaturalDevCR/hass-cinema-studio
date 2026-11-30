@@ -20,6 +20,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.cinema_studio.const import DOMAIN, STORAGE_VERSION
+from custom_components.cinema_studio.entity import async_get_studio_device
 from tests.integration.studio_support import (
     OCTOBER,
     clip_for,
@@ -72,7 +73,7 @@ async def test_entities_and_device(hass, loaded_entry):
         ("sensor", "collection_regular"),
         ("sensor", "collection_spooky"),
     }
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, loaded_entry.entry_id)})
+    device = async_get_studio_device(dr.async_get(hass), loaded_entry.entry_id)
     assert device is not None
     assert device.name == "Cinema Studio"
     assert device.entry_type is DeviceEntryType.SERVICE
@@ -539,13 +540,13 @@ async def test_device_version_updates_after_reconnect(
     await setup(hass, entry)
     assert hass.states.get("binary_sensor.cinema_studio_studio_connected").state == STATE_OFF
     devices = dr.async_get(hass)
-    device = devices.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    device = async_get_studio_device(devices, entry.entry_id)
     assert device is not None
     assert device.sw_version is None
 
     mock_studio(aioclient_mock, payload, version="2.0.1")
     await refresh(hass, entry)
-    device = devices.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    device = async_get_studio_device(devices, entry.entry_id)
     assert device.sw_version == "2.0.1"
     assert hass.states.get("binary_sensor.cinema_studio_studio_connected").state == STATE_ON
     assert await hass.config_entries.async_unload(entry.entry_id)

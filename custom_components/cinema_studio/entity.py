@@ -12,6 +12,25 @@ from .const import DOMAIN
 from .coordinator import CinemaStudioCoordinator
 
 
+@callback
+def async_get_studio_device(registry: dr.DeviceRegistry, entry_id: str) -> dr.DeviceEntry | None:
+    """Return this entry's Cinema Studio device.
+
+    Scoped to the config entry because device identifiers are no longer unique
+    across entries; ``async_get_device`` is deprecated (removed in 2027.8) and
+    its replacements don't exist on the oldest Home Assistant we support.
+    """
+    identifier = (DOMAIN, entry_id)
+    return next(
+        (
+            device
+            for device in dr.async_entries_for_config_entry(registry, entry_id)
+            if identifier in device.identifiers
+        ),
+        None,
+    )
+
+
 class CinemaStudioEntity(BaseCoordinatorEntity[CinemaStudioCoordinator]):
     """Expose cached data, including while Studio is disconnected."""
 
@@ -38,7 +57,7 @@ class CinemaStudioEntity(BaseCoordinatorEntity[CinemaStudioCoordinator]):
     def _handle_coordinator_update(self) -> None:
         """Refresh the shared device version as well as entity state."""
         registry = dr.async_get(self.hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, self.entry.entry_id)})
+        device = async_get_studio_device(registry, self.entry.entry_id)
         version = self.coordinator.data.app_version
         if device is not None and device.sw_version != version:
             registry.async_update_device(device.id, sw_version=version)
