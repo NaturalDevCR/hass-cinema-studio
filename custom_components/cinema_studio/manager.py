@@ -345,6 +345,9 @@ class CinemaStudioManager:
                 raise _error("not_ready")
             season, source = self._resolve(season_ref)
             requested = season
+            # Music and lights follow the season the venue is in, even when Regular's
+            # collection stands in for an empty one.
+            ambience = self._catalog.find_season(requested)
             if collection_ref is not None:
                 collection = self._catalog.find_collection(collection_ref)
                 if collection is None:
@@ -401,6 +404,8 @@ class CinemaStudioManager:
                         "requested_season": requested,
                         "season_source": source,
                         "season_fallback": fallback,
+                        "lower_music": ambience.lower_music if ambience else True,
+                        "dim_lights": ambience.dim_lights if ambience else True,
                         "playback_mode": collection.playback_mode,
                         "history_reset": history_reset,
                         "activation_reset": activation_reset,

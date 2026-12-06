@@ -31,6 +31,12 @@ const color = ref(props.season?.color ?? "#34d399");
 const colorValid = ref(true);
 const icon = ref(props.season?.icon ?? "mdi:calendar-star");
 const priority = ref<number | string>(props.season?.priority ?? 0);
+const lowerMusic = ref(props.season?.lower_music ?? true);
+const dimLights = ref(props.season?.dim_lights ?? true);
+const ambience = [
+  { key: "lowerMusic", model: lowerMusic, test: "lower-music" },
+  { key: "dimLights", model: dimLights, test: "dim-lights" },
+] as const;
 const dates = ref({
   start: {
     month: Number(props.season?.start?.slice(0, 2) ?? 1),
@@ -82,6 +88,8 @@ async function submit(): Promise<void> {
     name: name.value.trim(),
     color: color.value,
     icon: icon.value,
+    lower_music: lowerMusic.value,
+    dim_lights: dimLights.value,
   };
   const dated = {
     ...common,
@@ -105,6 +113,21 @@ async function submit(): Promise<void> {
       </div>
       <ColorPicker v-model="color" @valid="colorValid = $event" />
       <IconPicker v-model="icon" />
+      <fieldset class="min-w-0 space-y-3">
+        <legend class="mb-2 text-sm font-medium">{{ t("season.ambience") }}</legend>
+        <label v-for="item in ambience" :key="item.key" class="flex min-h-11 items-start gap-3">
+          <input
+            v-model="item.model.value"
+            type="checkbox"
+            :data-test="item.test"
+            class="mt-1 size-5 accent-accent"
+          />
+          <span class="min-w-0">
+            <span class="block text-sm font-medium">{{ t(`season.${item.key}`) }}</span>
+            <span class="block text-sm text-muted">{{ t(`season.${item.key}.hint`) }}</span>
+          </span>
+        </label>
+      </fieldset>
       <p v-if="regular" class="text-sm text-muted">
         {{ t("season.regularHint") }}
       </p>

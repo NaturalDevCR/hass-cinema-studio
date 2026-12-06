@@ -174,6 +174,32 @@ async def test_activation_restart_action_and_fallback(manager, catalog_payload):
     assert response["requested_season"] == "holiday"
 
 
+async def test_ambience_flags_follow_the_requested_season(manager, catalog_payload):
+    response = await select(manager)
+    assert (response["lower_music"], response["dim_lights"]) == (True, True)
+    raw = copy.deepcopy(catalog_payload)
+    raw["seasons"].append(
+        {
+            **raw["seasons"][0],
+            "id": "party",
+            "name": "Party",
+            "start": "01-01",
+            "end": "12-31",
+            "priority": 10,
+            "collection_id": "empty",
+            "lower_music": False,
+            "dim_lights": False,
+        }
+    )
+    await manager.async_install_snapshot(parse_catalog(raw), raw, AsyncMock())
+    response = await select(manager)
+    # The party collection has nothing playable, so Regular plays, with the party's ambience.
+    assert response["season_fallback"]
+    assert (response["lower_music"], response["dim_lights"]) == (False, False)
+    explicit = await manager.async_select(collection_ref=None, season_ref="regular", dry_run=True)
+    assert (explicit["lower_music"], explicit["dim_lights"]) == (True, True)
+
+
 async def test_gc_lock_other_process(manager, media_root):
     import subprocess
     import sys

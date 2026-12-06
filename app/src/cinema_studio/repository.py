@@ -151,6 +151,8 @@ def _season_from_row(row: sqlite3.Row) -> Season:
         end=row["end"],
         priority=row["priority"],
         collection_id=row["collection_id"],
+        lower_music=bool(row["lower_music"]),
+        dim_lights=bool(row["dim_lights"]),
         builtin=bool(row["builtin"]),
     )
 
@@ -438,7 +440,8 @@ class Repository:
             _check_collection(conn, data.collection_id)
             conn.execute(
                 'INSERT INTO seasons (id, name, color, icon, start, "end", priority,'
-                " collection_id, builtin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                " collection_id, lower_music, dim_lights, builtin)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
                 (
                     season_id,
                     name,
@@ -448,6 +451,8 @@ class Repository:
                     end,
                     data.priority,
                     data.collection_id,
+                    data.lower_music,
+                    data.dim_lights,
                 ),
             )
             tx.bump = True
@@ -466,20 +471,33 @@ class Repository:
             collection_id = (
                 data.collection_id if data.collection_id is not None else current.collection_id
             )
+            lower_music = data.lower_music if data.lower_music is not None else current.lower_music
+            dim_lights = data.dim_lights if data.dim_lights is not None else current.dim_lights
             _check_collection(conn, collection_id)
             if current.builtin:
                 if (start, end, priority) != (current.start, current.end, current.priority):
                     raise InvalidError(
-                        "The regular season only allows changing its name, color, icon and"
-                        " collection."
+                        "The regular season only allows changing its name, color, icon,"
+                        " collection and ambience."
                     )
             else:
                 start = _validate_mmdd("start", start)
                 end = _validate_mmdd("end", end)
             conn.execute(
                 'UPDATE seasons SET name = ?, color = ?, icon = ?, start = ?, "end" = ?,'
-                " priority = ?, collection_id = ? WHERE id = ?",
-                (name, color, icon, start, end, priority, collection_id, season_id),
+                " priority = ?, collection_id = ?, lower_music = ?, dim_lights = ? WHERE id = ?",
+                (
+                    name,
+                    color,
+                    icon,
+                    start,
+                    end,
+                    priority,
+                    collection_id,
+                    lower_music,
+                    dim_lights,
+                    season_id,
+                ),
             )
             tx.bump = True
             return _season_from_row(_get_row(conn, "seasons", "Season", season_id))

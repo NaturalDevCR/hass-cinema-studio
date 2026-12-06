@@ -94,6 +94,8 @@ export function makeSeason(patch: Partial<Season> & { id: string }): Season {
     end: null,
     priority: 0,
     collection_id: "regular",
+    lower_music: true,
+    dim_lights: true,
     builtin: false,
     ...patch,
   };

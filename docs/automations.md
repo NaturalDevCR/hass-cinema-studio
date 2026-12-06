@@ -39,6 +39,8 @@ The response is flat. Every field is always present. The machine-readable defini
 | `requested_season` | string | Season that was resolved before any fallback. |
 | `season_source` | `action` \| `override` \| `entity` \| `calendar` \| `default` | How the season was resolved. |
 | `season_fallback` | boolean | `true` when the season's collection had nothing playable and the Regular collection was used. |
+| `lower_music` | boolean | The requested season asks to lower the background music during the clip (default `true`). Follows `requested_season`, so it holds after a Regular fallback. |
+| `dim_lights` | boolean | The requested season asks to dim the lights during the clip (default `true`). Follows `requested_season`. |
 | `playback_mode` | `random` \| `sequential` \| `custom` | Mode of the collection. |
 | `history_reset` | boolean | A new playback round started with this pick. |
 | `activation_reset` | boolean | A season change reset the collection's history on this call. |

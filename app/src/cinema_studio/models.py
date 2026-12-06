@@ -90,6 +90,8 @@ class Season(BaseModel):
     end: str | None
     priority: int
     collection_id: str
+    lower_music: bool = True
+    dim_lights: bool = True
     builtin: bool = False
 
 
@@ -104,6 +106,8 @@ class SeasonCreate(BaseModel):
     end: str
     priority: int = Field(default=0, ge=-_PRIORITY_LIMIT, le=_PRIORITY_LIMIT)
     collection_id: str
+    lower_music: bool = True
+    dim_lights: bool = True
 
 
 class SeasonUpdate(BaseModel):
@@ -116,6 +120,8 @@ class SeasonUpdate(BaseModel):
     end: str | None = None
     priority: int | None = Field(default=None, ge=-_PRIORITY_LIMIT, le=_PRIORITY_LIMIT)
     collection_id: str | None = None
+    lower_music: bool | None = None
+    dim_lights: bool | None = None
 
 
 # --- collections -----------------------------------------------------------------------------

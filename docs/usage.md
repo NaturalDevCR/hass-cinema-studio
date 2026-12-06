@@ -16,7 +16,7 @@ History is stored per collection by the integration and persists across restarts
 
 ### Seasons
 
-A season has an ID, name, an optional yearly `MM-DD` start and end (inclusive, may wrap New Year), a priority and the collection that plays in it. **Regular** is built in, has no date range and is the fallback. When date ranges overlap, the higher priority wins.
+A season has an ID, name, an optional yearly `MM-DD` start and end (inclusive, may wrap New Year), a priority and the collection that plays in it. Two options, **Lower the music** and **Dim the lights** (both on by default), tell your playback automation whether to fade the background music and dim the lights during that season's clips; Cinema Studio itself does not touch music or lights, it only returns them as `lower_music` and `dim_lights`. **Regular** is built in, has no date range and is the fallback. When date ranges overlap, the higher priority wins.
 
 The effective season is the first match of: the `season` field of the action, the season override select (when not `Auto`), the optional season entity, the calendar date, then Regular. If the season's collection is missing, empty or has no verified clips, Cinema Studio plays the Regular collection and reports `season_fallback: true`.
 

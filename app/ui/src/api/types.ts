@@ -10,6 +10,8 @@ export type Season = {
   end: string | null;
   priority: number;
   collection_id: string;
+  lower_music: boolean; // automations lower the background music during this season's clips
+  dim_lights: boolean; // automations dim the lights during this season's clips
   builtin: boolean;
 };
 
@@ -280,6 +282,8 @@ export type SeasonInput = {
   end: string;
   priority?: number;
   collection_id: string;
+  lower_music?: boolean;
+  dim_lights?: boolean;
 };
 export type SeasonPatch = Partial<Omit<Season, "id" | "builtin">>;
 export type SeasonResolution = { date: string; season_id: string; collection_id: string };

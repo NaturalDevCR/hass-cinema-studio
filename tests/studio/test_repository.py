@@ -115,7 +115,7 @@ def make_render(
 
 
 def test_seeds(repo: Repository, db: Database) -> None:
-    assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert db.connection.execute("PRAGMA user_version").fetchone()[0] == 3
     collection = repo.get_collection("regular")
     assert collection.model_dump() == {
         "id": "regular",
@@ -137,6 +137,7 @@ def test_seeds(repo: Repository, db: Database) -> None:
         None,
         "regular",
     )
+    assert (season.lower_music, season.dim_lights) == (True, True)
     assert [
         (p.id, p.target_lufs, p.true_peak, p.lra) for p in repo.list_normalization_profiles()
     ] == [
@@ -169,20 +170,68 @@ def test_migration_drops_consumers_that_never_fetched_a_catalog(tmp_path: Path) 
     reopened = Database(path)
     seen = Repository(reopened).list_consumers_seen()
     assert [consumer_id for consumer_id, _ in seen] == ["real-entry"]
-    assert reopened.connection.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert reopened.connection.execute("PRAGMA user_version").fetchone()[0] == 3
     reopened.close()
+
+
+def test_migration_adds_season_ambience_flags_defaulting_on(tmp_path: Path) -> None:
+    path = tmp_path / "studio.db"
+    raw = sqlite3.connect(path)
+    raw.execute(
+        "CREATE TABLE seasons (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL,"
+        ' icon TEXT NOT NULL, start TEXT, "end" TEXT, priority INTEGER NOT NULL DEFAULT 0,'
+        " collection_id TEXT NOT NULL, builtin INTEGER NOT NULL DEFAULT 0)"
+    )
+    raw.execute(
+        "CREATE TABLE consumers_seen (consumer_id TEXT PRIMARY KEY, last_seen_at TEXT NOT NULL,"
+        " held_revision INTEGER)"
+    )
+    raw.execute(
+        'INSERT INTO seasons (id, name, color, icon, start, "end", priority, collection_id)'
+        " VALUES ('xmas', 'Xmas', '#fff', 'mdi:x', '12-01', '12-31', 1, 'regular')"
+    )
+    raw.execute("PRAGMA user_version = 2")
+    raw.commit()
+    raw.close()
+    reopened = Database(path)
+    row = reopened.connection.execute(
+        "SELECT lower_music, dim_lights FROM seasons WHERE id = 'xmas'"
+    ).fetchone()
+    assert tuple(row) == (1, 1)
+    assert reopened.connection.execute("PRAGMA user_version").fetchone()[0] == 3
+    reopened.close()
+
+
+def test_season_ambience_flags_round_trip(repo: Repository) -> None:
+    created = repo.create_season(
+        SeasonCreate(
+            name="Party",
+            start="05-01",
+            end="05-02",
+            collection_id="regular",
+            lower_music=False,
+        )
+    )
+    assert (created.lower_music, created.dim_lights) == (False, True)
+    updated = repo.update_season(created.id, SeasonUpdate(dim_lights=False))
+    assert (updated.lower_music, updated.dim_lights) == (False, False)
+    regular = repo.update_season("regular", SeasonUpdate(lower_music=False, dim_lights=False))
+    assert (regular.lower_music, regular.dim_lights) == (False, False)
+    document = repo.catalog_document("instance")
+    seasons = {s["id"]: s for s in document["seasons"]}  # type: ignore[union-attr]
+    assert (seasons["party"]["lower_music"], seasons["party"]["dim_lights"]) == (False, False)
 
 
 def test_database_reopen_keeps_data_and_rejects_newer_schema(tmp_path: Path) -> None:
     path = tmp_path / "studio.db"
     first = Database(path)
     Repository(first).create_collection(CollectionCreate(name="Trailers"))
-    first.connection.execute("PRAGMA user_version = 3")
+    first.connection.execute("PRAGMA user_version = 4")
     first.close()
     with pytest.raises(RuntimeError, match="newer"):
         Database(path)
     raw = sqlite3.connect(path)
-    raw.execute("PRAGMA user_version = 2")
+    raw.execute("PRAGMA user_version = 3")
     raw.close()
     reopened = Database(path)
     assert [c.id for c in Repository(reopened).list_collections()] == ["regular", "trailers"]
@@ -928,7 +977,18 @@ def test_catalog_document_matches_the_contract_shape(repo: Repository) -> None:
     seasons = document["seasons"]
     assert isinstance(seasons, list)
     assert [set(s) for s in seasons] == [  # type: ignore[arg-type]
-        {"id", "name", "color", "icon", "start", "end", "priority", "collection_id"}
+        {
+            "id",
+            "name",
+            "color",
+            "icon",
+            "start",
+            "end",
+            "priority",
+            "collection_id",
+            "lower_music",
+            "dim_lights",
+        }
     ] * 2
     collections = {c["id"]: c for c in document["collections"]}  # type: ignore[index, union-attr]
     assert set(collections["trailers"]) == {

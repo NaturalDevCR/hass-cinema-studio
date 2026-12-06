@@ -21,6 +21,8 @@ class SeasonDef:
     end: str | None
     priority: int
     collection_id: str
+    lower_music: bool = True
+    dim_lights: bool = True
 
 
 @dataclass(frozen=True)
@@ -162,7 +164,14 @@ def _parse_season(data: Mapping[str, Any]) -> SeasonDef:
         end,
         _get(data, "priority", int, "season"),
         _get(data, "collection_id", str, "season"),
+        _flag(data, "lower_music", "season"),
+        _flag(data, "dim_lights", "season"),
     )
+
+
+def _flag(data: Mapping[str, Any], key: str, context: str) -> bool:
+    """An optional boolean that catalogs from App 0.1.4 and older omit; absent means on."""
+    return _get(data, key, bool, context) if key in data else True
 
 
 def _parse_collection(data: Mapping[str, Any]) -> CollectionDef:

@@ -233,7 +233,7 @@ components:
             $ref: "#/components/schemas/CatalogClip"
     CatalogSeason:
       type: object
-      required: [id, name, color, icon, start, end, priority, collection_id]
+      required: [id, name, color, icon, start, end, priority, collection_id, lower_music, dim_lights]
       properties:
         id:
           type: string
@@ -259,6 +259,16 @@ components:
         collection_id:
           type: string
           description: The collection that plays during this season.
+        lower_music:
+          type: boolean
+          description: |
+            Whether automations should lower the background music while a clip of this season
+            plays. Catalogs from App 0.1.4 and older omit it; consumers treat that as `true`.
+        dim_lights:
+          type: boolean
+          description: |
+            Whether automations should dim the lights while a clip of this season plays.
+            Catalogs from App 0.1.4 and older omit it; consumers treat that as `true`.
     CatalogCollection:
       type: object
       required: [id, name, color, icon, playback_mode, order, enabled]

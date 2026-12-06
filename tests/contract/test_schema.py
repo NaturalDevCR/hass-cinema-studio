@@ -17,6 +17,8 @@ VALID = {
     "requested_season": "regular",
     "season_source": "entity",
     "season_fallback": False,
+    "lower_music": True,
+    "dim_lights": True,
     "playback_mode": "random",
     "history_reset": False,
     "activation_reset": False,

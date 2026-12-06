@@ -17,6 +17,19 @@ def test_parse_catalog_and_find_collection(catalog_payload: dict) -> None:
     assert catalog.render_ids() == frozenset({"r1"})
 
 
+def test_season_ambience_flags_default_on_and_must_be_booleans(catalog_payload: dict) -> None:
+    data = copy.deepcopy(catalog_payload)
+    data["seasons"][0].pop("lower_music", None)
+    data["seasons"][0].pop("dim_lights", None)
+    season = parse_catalog(data).seasons[0]
+    assert (season.lower_music, season.dim_lights) == (True, True)
+    data["seasons"][0]["lower_music"] = False
+    assert parse_catalog(data).seasons[0].lower_music is False
+    data["seasons"][0]["dim_lights"] = "no"
+    with pytest.raises(ValueError):
+        parse_catalog(data)
+
+
 @pytest.mark.parametrize(
     "mutate",
     [

@@ -41,6 +41,7 @@ it("validates name and priority; month selects adapt including leap day", async 
   expect(create).toHaveBeenCalledExactlyOnceWith({
     name: "Winter", color: "#34d399", icon: "mdi:calendar-star",
     start: "04-29", end: "12-31", priority: 10, collection_id: "horror",
+    lower_music: true, dim_lights: true,
   });
   create.mockRestore();
 });
@@ -70,7 +71,7 @@ it("requires a collection when none exists yet", async () => {
   expect(w.get('[role="alert"]').text()).toBe("Choose the collection this season plays.");
   create.mockRestore();
 });
-it("only patches name, color and icon for regular", async () => {
+it("only patches name, color, icon and ambience for regular", async () => {
   const update = vi.spyOn(ui.seasons, "update").mockResolvedValue(makeSeason({ id: "regular" }));
   const w = mount(SeasonForm, {
     props: {
@@ -84,6 +85,8 @@ it("only patches name, color and icon for regular", async () => {
     name: "Regular",
     color: "#34d399",
     icon: "mdi:calendar-blank",
+    lower_music: true,
+    dim_lights: true,
   });
   update.mockRestore();
 });
@@ -108,4 +111,19 @@ it("keeps a collection the user already picked when the list refreshes", async (
   useStudio().collections.value = [...collections];
   await flushPromises();
   expect((w.get('[data-test="collection"]').element as HTMLSelectElement).value).toBe("horror");
+});
+
+it("lets a season keep the music and the lights on during its clips", async () => {
+  const update = vi.spyOn(ui.seasons, "update").mockResolvedValue(makeSeason({ id: "party" }));
+  const w = mount(SeasonForm, {
+    props: { season: makeSeason({ id: "party", start: "05-01", end: "05-02", dim_lights: false }) },
+  });
+  const music = w.get('[data-test="lower-music"]').element as HTMLInputElement;
+  const lights = w.get('[data-test="dim-lights"]').element as HTMLInputElement;
+  expect([music.checked, lights.checked]).toEqual([true, false]);
+  await w.get('[data-test="lower-music"]').setValue(false);
+  await w.get("form").trigger("submit");
+  await flushPromises();
+  expect(update).toHaveBeenCalledWith("party", expect.objectContaining({ lower_music: false, dim_lights: false }));
+  update.mockRestore();
 });

@@ -15,6 +15,8 @@
     "requested_season",
     "season_source",
     "season_fallback",
+    "lower_music",
+    "dim_lights",
     "playback_mode",
     "history_reset",
     "activation_reset",
@@ -80,6 +82,14 @@
     },
     "season_fallback": {
       "type": "boolean"
+    },
+    "lower_music": {
+      "type": "boolean",
+      "description": "Whether the requested season lowers the background music during the clip."
+    },
+    "dim_lights": {
+      "type": "boolean",
+      "description": "Whether the requested season dims the lights during the clip."
     },
     "playback_mode": {
       "type": "string",

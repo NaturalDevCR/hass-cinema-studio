@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .models import DEFAULT_PROCESSING_PROFILE_ID, Settings
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _SCHEMA = (
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -25,7 +25,8 @@ _SCHEMA = (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, icon TEXT NOT NULL,
         start TEXT, "end" TEXT, priority INTEGER NOT NULL DEFAULT 0,
         collection_id TEXT NOT NULL REFERENCES collections(id),
-        builtin INTEGER NOT NULL DEFAULT 0)""",
+        builtin INTEGER NOT NULL DEFAULT 0, lower_music INTEGER NOT NULL DEFAULT 1,
+        dim_lights INTEGER NOT NULL DEFAULT 1)""",
     """CREATE TABLE normalization_profiles (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, target_lufs REAL NOT NULL,
         true_peak REAL NOT NULL, lra REAL NOT NULL)""",
@@ -117,14 +118,25 @@ class Database:
                 for statement in _SCHEMA:
                     conn.execute(statement)
                 _seed(conn)
-            elif version < 2:
-                # Version 1 registered a consumer on every call, including the config flow's
-                # synthetic ``config-flow`` health probe, which never writes a fence file and so
-                # halted garbage collection. Only catalog fetches register consumers now.
-                conn.execute(
-                    "DELETE FROM consumers_seen WHERE consumer_id = 'config-flow'"
-                    " OR held_revision IS NULL"
-                )
+            else:
+                if version < 2:
+                    # Version 1 registered a consumer on every call, including the config flow's
+                    # synthetic ``config-flow`` health probe, which never writes a fence file and
+                    # so halted garbage collection. Only catalog fetches register consumers now.
+                    conn.execute(
+                        "DELETE FROM consumers_seen WHERE consumer_id = 'config-flow'"
+                        " OR held_revision IS NULL"
+                    )
+                if version < 3:
+                    # Version 3 lets each season keep the music and lights during a clip.
+                    # Existing seasons keep today's behavior: lower both.
+                    existing = {row[1] for row in conn.execute("PRAGMA table_info(seasons)")}
+                    for column in ("lower_music", "dim_lights"):
+                        if column in existing:
+                            continue
+                        conn.execute(
+                            f"ALTER TABLE seasons ADD COLUMN {column} INTEGER NOT NULL DEFAULT 1"
+                        )
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
