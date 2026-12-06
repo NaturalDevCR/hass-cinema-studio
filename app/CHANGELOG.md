@@ -1,3 +1,8 @@
+## 0.1.5
+
+- Seasons: each season can keep the background music and the lights on during its clips. Two new options in **Organize > Seasons**, "Lower the music" and "Dim the lights", are on by default, so existing seasons keep today's behavior.
+- Integration: `cinema_studio.select_next_clip` returns `lower_music` and `dim_lights` for the season that was requested (also after a Regular fallback), so playback automations can skip the music fade or the light dimming. Catalogs from App 0.1.4 and older are read as both on.
+
 ## 0.1.4
 
 - Integration: find the Cinema Studio device through its config entry instead of the deprecated `device_registry.async_get_device`, which stops working in Home Assistant 2027.8.
