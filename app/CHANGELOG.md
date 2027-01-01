@@ -1,3 +1,10 @@
+## 0.1.6
+
+- HassCast: play clips on Google TV screens. **System > Test devices** and **Test on device** list the HassCast screens of Home Assistant, so you do not need to type their entity ID. Needs the HassCast app 0.7.0, its integration 0.6.0 and the TV app 1.1.0.
+- Tests on a HassCast screen can loop, mute the sound and set a duration, and they send the clip title. The dialog shows when HassCast is preparing the file and when the screen plays it.
+- Preview copies sent to a HassCast screen are kept until playback is confirmed, and for one hour after that.
+- Documentation: a script example that plays the next clip on one or more HassCast screens. Other players work as before.
+
 ## 0.1.5
 
 - Seasons: each season can keep the background music and the lights on during its clips. Two new options in **Organize > Seasons**, "Lower the music" and "Dim the lights", are on by default, so existing seasons keep today's behavior.
