@@ -332,6 +332,10 @@ describe("ui endpoints", () => {
       method: "POST",
       body: { target_id: "t", source: "preview" },
     });
+    expect(await call(() => ui.hasscast.screens())).toMatchObject({ url: "api/ui/hasscast/screens" });
+    expect(await call(() => ui.hasscast.playback("p/1"))).toMatchObject({
+      url: "api/ui/hasscast/playbacks/p%2F1",
+    });
     expect(await call(() => ui.clips.replaceSource("c1", "u9"))).toMatchObject({
       url: "api/ui/clips/c1/source",
       method: "POST",

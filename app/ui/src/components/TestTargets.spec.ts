@@ -5,6 +5,11 @@ import { makeState } from "@/test/system";
 import TestTargets from "./TestTargets.vue";
 
 const save = vi.fn();
+const screens = vi.hoisted(() => vi.fn());
+vi.mock("@/api/client", async (original) => ({
+  ...(await original<typeof import("@/api/client")>()),
+  ui: { hasscast: { screens } },
+}));
 vi.mock("@/composables/useSettingsSave", async () => {
   const { ref } = await import("vue");
   return { useSettingsSave: () => ({ pending: ref(false), error: ref<string | null>(null), save }) };
@@ -24,6 +29,8 @@ describe("TestTargets", () => {
   beforeEach(() => {
     save.mockReset();
     save.mockResolvedValue(true);
+    screens.mockReset();
+    screens.mockResolvedValue([]);
     vi.unstubAllGlobals();
   });
 
@@ -91,5 +98,33 @@ describe("TestTargets", () => {
     expect((area.element as HTMLTextAreaElement).value).toBe("media_player.otocuma_dp\ncover.ocl_screen_projector");
     await wrapper.setProps({ settings: settings({ protected_entities: ["light.new"] }) });
     expect((area.element as HTMLTextAreaElement).value).toBe("light.new");
+  });
+
+  it("offers the HassCast screens that can still be added", async () => {
+    screens.mockResolvedValue([
+      { entity_id: "media_player.lobby", name: "Lobby" },
+      { entity_id: "media_player.pool", name: "Pool" },
+    ]);
+    const existing = [{ id: "t1", label: "Lobby", entity_id: "media_player.lobby" }];
+    const wrapper = mount(TestTargets, { props: { settings: settings({ test_targets: existing }) } });
+    await flushPromises();
+    const picker = wrapper.get("[data-test=hasscast-screen]");
+    expect(picker.findAll("option").map((o) => o.text())).toEqual(["Choose a screen", "Pool"]);
+    await picker.setValue("media_player.pool");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    const patch = save.mock.calls[0]![0] as Pick<Settings, "test_targets">;
+    expect(patch.test_targets[1]).toMatchObject({ label: "Pool", entity_id: "media_player.pool" });
+  });
+
+  it("hides the HassCast picker without screens and reports a failed lookup", async () => {
+    const without = mount(TestTargets, { props: { settings: settings() } });
+    await flushPromises();
+    expect(without.find("[data-test=hasscast-screen]").exists()).toBe(false);
+    expect(without.text()).not.toContain("HassCast");
+    screens.mockRejectedValue(new Error("boom"));
+    const failed = mount(TestTargets, { props: { settings: settings() } });
+    await flushPromises();
+    expect(failed.text()).toContain("HassCast screens could not be loaded");
   });
 });

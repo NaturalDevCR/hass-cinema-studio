@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import dataclasses
 import hashlib
+import json
 import re
 import shutil
 import sqlite3
@@ -634,6 +635,131 @@ async def test_protected_and_foreign_entities_are_refused(
         f"/api/ui/clips/{clip_id}/test", json={"target_id": "bad", "source": "render"}
     )
     assert response.status_code == 403 and device.calls == []
+
+
+# --- HassCast screens ------------------------------------------------------------------------
+
+LOBBY = {"entity_id": "media_player.lobby", "name": "Lobby"}
+
+
+class FakeHassCast(FakeSupervisor):
+    """A Core with one HassCast screen that shows whatever it was sent."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.screens = [LOBBY]
+        self.timeouts: list[float | None] = []
+        self.lookup_error: SupervisorError | None = None
+
+    async def call_service(
+        self, domain: str, service: str, data: dict[str, Any], *, timeout: float | None = None
+    ) -> None:
+        await super().call_service(domain, service, data)
+        self.timeouts.append(timeout)
+
+    async def render_template(self, template: str) -> str:
+        if self.lookup_error is not None:
+            raise self.lookup_error
+        return json.dumps(self.screens)
+
+    async def entity_state(self, entity_id: str) -> dict[str, Any]:
+        content = self.calls[-1][2]["media_content_id"]
+        return {"state": "playing", "attributes": {"media_content_id": content}}
+
+
+@pytest.fixture
+async def lobby(app: FastAPI, repo: Repository) -> AsyncIterator[FakeHassCast]:
+    target = TestTarget(id="lobby", label="Lobby", entity_id="media_player.lobby")
+    repo.update_settings(Settings(test_targets=[TestTarget(**TARGET), target]))
+    supervisor = FakeHassCast()
+    app.state.supervisor = supervisor
+    yield supervisor
+    await app.state.playbacks.close()
+
+
+async def test_hasscast_screens_are_listed(
+    idle: Client, app: FastAPI, repo: Repository, lobby: FakeHassCast
+):
+    url = "/api/ui/hasscast/screens"
+    assert (await idle.get(url)).json() == [LOBBY]
+    lobby.lookup_error = SupervisorError("boom")
+    assert (await idle.get(url)).status_code == 502
+    lobby.lookup_error = None
+    repo.update_settings(Settings(protected_entities=["media_player.lobby"]))
+    assert (await idle.get(url)).json() == []
+    app.state.supervisor = SupervisorClient(None)
+    assert (await idle.get(url)).json() == []
+
+
+@pytest.mark.parametrize("target", [{"target_id": "lobby"}, {"entity_id": "media_player.lobby"}])
+async def test_hasscast_gets_the_options_and_confirms_playback(
+    idle: Client, repo: Repository, paths: Paths, lobby: FakeHassCast, target: dict[str, str]
+):
+    clip_id = fake_clip(repo, paths, title="Feature")
+    options = {"loop": True, "duration": 600, "sound": False}
+    response = await idle.post(
+        f"/api/ui/clips/{clip_id}/test", json={**target, "source": "render", "options": options}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert lobby.calls == [
+        (
+            "media_player",
+            "play_media",
+            {
+                "entity_id": "media_player.lobby",
+                "media_content_id": body["media_content_id"],
+                "media_content_type": "video",
+                "extra": {"title": "Feature", **options},
+            },
+        )
+    ]
+    # HassCast answers after up to ten seconds of preparation, so the usual limit is too short.
+    assert lobby.timeouts[0] is not None and lobby.timeouts[0] > 32
+    url = f"/api/ui/hasscast/playbacks/{body['playback_id']}"
+    async with asyncio.timeout(3):
+        while (await idle.get(url)).json() != {"status": "playing"}:
+            await asyncio.sleep(0.01)
+    assert (await idle.get("/api/ui/hasscast/playbacks/nope")).status_code == 404
+
+
+async def test_hasscast_requests_are_validated(
+    idle: Client, repo: Repository, paths: Paths, lobby: FakeHassCast
+):
+    clip_id = fake_clip(repo, paths)
+
+    async def send(**body: object) -> int:
+        url = f"/api/ui/clips/{clip_id}/test"
+        return (await idle.post(url, json={"source": "render", **body})).status_code
+
+    assert await send() == 422
+    assert await send(target_id="lobby", entity_id="media_player.lobby") == 422
+    assert await send(target_id="lobby", options={"duration": 4}) == 422
+    # Options mean nothing to other players, and only HassCast screens skip the test list.
+    assert await send(target_id="den", options={}) == 422
+    assert await send(entity_id="media_player.den") == 422
+    assert await send(entity_id="media_player.otocuma_dp") == 403
+    lobby.lookup_error = SupervisorError("boom")
+    assert await send(entity_id="media_player.lobby") == 502
+    assert lobby.calls == []
+    # Other players never depend on the HassCast lookup.
+    assert await send(target_id="den") == 200
+    assert "extra" not in lobby.calls[0][2] and lobby.timeouts == [None]
+
+
+async def test_a_refused_hasscast_preview_copies_nothing(
+    idle: Client, repo: Repository, paths: Paths, lobby: FakeHassCast
+):
+    clip_id = fake_clip(repo, paths)
+    preview = paths.work_dir / "previews" / f"{clip_id}.mp4"
+    preview.parent.mkdir(parents=True)
+    preview.write_bytes(b"preview-bytes")
+    lobby.screens = []
+    response = await idle.post(
+        f"/api/ui/clips/{clip_id}/test",
+        json={"entity_id": "media_player.lobby", "source": "preview"},
+    )
+    assert response.status_code == 422 and not (paths.renders_dir / "_test").exists()
 
 
 # --- clip metadata and bulk ------------------------------------------------------------------

@@ -17,11 +17,19 @@ from weakref import WeakValueDictionary
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from . import media
 from .config import Paths
 from .errors import InvalidError, NotFoundError
+from .hasscast import (
+    CALL_TIMEOUT,
+    PlaybackChecks,
+    PlayOptions,
+    Screen,
+    find_screens,
+    play_extra,
+)
 from .jobs import JobQueue
 from .lifecycle import retire_original
 from .models import (
@@ -87,8 +95,18 @@ class TestRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    target_id: str
+    # A device of the test list, or any HassCast screen.
+    target_id: str | None = None
+    entity_id: str | None = None
     source: Literal["preview", "render"]
+    # Only for HassCast screens.
+    options: PlayOptions | None = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> TestRequest:
+        if (self.target_id is None) == (self.entity_id is None):
+            raise ValueError("Use either target_id or entity_id")
+        return self
 
 
 def _repo(request: Request) -> Repository:
@@ -119,6 +137,11 @@ def _uploads(request: Request) -> UploadStore:
 def _supervisor(request: Request) -> SupervisorClient:
     supervisor: SupervisorClient = request.app.state.supervisor
     return supervisor
+
+
+def _playbacks(request: Request) -> PlaybackChecks:
+    playbacks: PlaybackChecks = request.app.state.playbacks
+    return playbacks
 
 
 def _preview_path(paths: Paths, clip_id: str) -> Path:
@@ -389,13 +412,14 @@ async def test_on_device(clip_id: str, data: TestRequest, request: Request) -> d
     repo = _repo(request)
     clip = repo.get_clip(clip_id)
     settings = repo.get_settings()
-    target = next((item for item in settings.test_targets if item.id == data.target_id), None)
-    if target is None:
-        raise NotFoundError("Unknown test target.")
+    entity_id = data.entity_id
+    if entity_id is None:
+        target = next((item for item in settings.test_targets if item.id == data.target_id), None)
+        if target is None:
+            raise NotFoundError("Unknown test target.")
+        entity_id = target.entity_id
     # Re-checked here so a hand-edited setting can never reach a protected or non-player entity.
-    if not target.entity_id.startswith("media_player.") or (
-        target.entity_id in settings.protected_entities
-    ):
+    if not entity_id.startswith("media_player.") or entity_id in settings.protected_entities:
         raise HTTPException(status_code=403, detail="This entity cannot be used as a test target.")
     paths = _paths(request)
     if data.source == "preview":
@@ -408,25 +432,58 @@ async def test_on_device(clip_id: str, data: TestRequest, request: Request) -> d
     supervisor = _supervisor(request)
     if not supervisor.available:
         raise HTTPException(status_code=503, detail="The Supervisor API is not available")
+    hasscast = data.entity_id is not None or data.options is not None
+    if hasscast:
+        screens = await _find_screens(supervisor)
+        if all(screen.entity_id != entity_id for screen in screens):
+            raise InvalidError(f"{entity_id} is not a HassCast screen that can play media.")
     if data.source == "preview":
         relative = await asyncio.to_thread(_copy_preview_for_test, paths, source, clip_id)
     else:
         assert clip.render is not None  # _render_file raised otherwise
         relative = clip.render.relative_path
     media_content_id = _media_source_uri(relative)
+    call: dict[str, object] = {
+        "entity_id": entity_id,
+        "media_content_id": media_content_id,
+        "media_content_type": "video",
+    }
     try:
-        await supervisor.call_service(
-            "media_player",
-            "play_media",
-            {
-                "entity_id": target.entity_id,
-                "media_content_id": media_content_id,
-                "media_content_type": "video",
-            },
-        )
+        if not hasscast:
+            await supervisor.call_service("media_player", "play_media", call)
+            return {"ok": True, "media_content_id": media_content_id}
+        call["extra"] = play_extra(clip.title, data.options or PlayOptions())
+        await supervisor.call_service("media_player", "play_media", call, timeout=CALL_TIMEOUT)
     except SupervisorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    return {"ok": True, "media_content_id": media_content_id}
+    # A published render outlives the check: it stays for 48 hours after it is replaced.
+    copy = paths.media_dir / relative if data.source == "preview" else None
+    playback_id = _playbacks(request).start(supervisor, entity_id, media_content_id, copy)
+    return {"ok": True, "media_content_id": media_content_id, "playback_id": playback_id}
+
+
+async def _find_screens(supervisor: SupervisorClient) -> list[Screen]:
+    try:
+        return await find_screens(supervisor)
+    except SupervisorError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/hasscast/screens", response_model=list[Screen])
+async def list_hasscast_screens(request: Request) -> list[Screen]:
+    supervisor = _supervisor(request)
+    if not supervisor.available:
+        return []
+    protected = _repo(request).get_settings().protected_entities
+    return [s for s in await _find_screens(supervisor) if s.entity_id not in protected]
+
+
+@router.get("/hasscast/playbacks/{playback_id}")
+async def get_hasscast_playback(playback_id: str, request: Request) -> dict[str, str]:
+    status = _playbacks(request).status(playback_id)
+    if status is None:
+        raise NotFoundError("Unknown playback.")
+    return {"status": status}
 
 
 # --- uploads ---------------------------------------------------------------------------------

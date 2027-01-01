@@ -54,7 +54,10 @@ Open a clip from the Library. The editor offers:
 - Fade in and fade out (inside the content), gain, and a loudness profile override.
 - Lead-in and tail-out margins (black and silent; default 2 s each, adjustable in System). Zero is a valid value.
 - **Preview render:** renders a temporary file you can watch in the browser.
-- **Test on device:** plays the preview or the published render on a `media_player` you configured in System.
+- **Test on device:** plays the preview or the published render on a `media_player` you configured in System, or on any HassCast screen.
+  - For HassCast screens you can choose loop, sound and duration. The clip title is sent too.
+  - The dialog shows when HassCast is preparing the file and when the screen plays it. A check that gets no confirmation does not stop the screen.
+  - A test copy of a preview is kept until playback is confirmed, and for one hour after that.
 - **Save & publish:** saves the recipe and queues a new render. The old render stays published until the new one passes timing validation.
 
 If a render fails, the previous render stays published and the clip shows the ffmpeg error.
@@ -65,7 +68,7 @@ If a render fails, the previous render stays published and the clip shows the ff
 - **Storage:** free space, originals, renders, retired renders and temporary work. New renders are refused when free space would fall below the disk reserve (default 2 GiB).
 - **Garbage collection:** retired renders are deleted only when no consumer holds or has pinned them and they are at least 48 hours old. It halts when it cannot be sure (for example network storage or an unreadable consumer file) and shows why. You can run it manually.
 - **Consumers:** integrations that have reported in, with the revision they hold and their pins.
-- **Test devices:** the `media_player` entities used by **Test on device**, and a protected-entities list the App will refuse to play on (keep projectors, screens and other critical devices there). The App only calls `media_player.play_media` for devices on the test list.
+- **Test devices:** the `media_player` entities used by **Test on device**, and a protected-entities list the App will refuse to play on (keep projectors, screens and other critical devices there). HassCast screens that can play media appear in a list, so you do not need to type their entity ID. The App only calls `media_player.play_media` for devices on the test list and for a HassCast screen that you choose in the test dialog.
 - **Defaults and limits:** default margins, maximum upload size and duration, disk reserve.
 - **Legacy import:** result of the last `cinema_studio.import_legacy` run (imported, queued for render, needs source, skipped, missing assets).
 

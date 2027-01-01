@@ -72,16 +72,30 @@ class SupervisorClient:
     async def fire_event(self, event_type: str, data: dict[str, Any]) -> None:
         await self._request("POST", f"/core/api/events/{quote(event_type, safe='')}", data)
 
-    async def call_service(self, domain: str, service: str, data: dict[str, Any]) -> None:
+    async def call_service(
+        self, domain: str, service: str, data: dict[str, Any], *, timeout: float | None = None
+    ) -> None:
+        """Run an action and wait for it, for ``timeout`` seconds instead of the usual limit."""
         path = f"/core/api/services/{quote(domain, safe='')}/{quote(service, safe='')}"
-        await self._request("POST", path, data)
+        await self._request("POST", path, data, timeout=timeout)
+
+    async def render_template(self, template: str) -> str:
+        return (await self._request("POST", "/core/api/template", {"template": template})).text
+
+    async def entity_state(self, entity_id: str) -> dict[str, Any]:
+        return _object(await self._request("GET", f"/core/api/states/{quote(entity_id, safe='')}"))
 
     async def aclose(self) -> None:
         if self._client is not None:
             await self._client.aclose()
 
     async def _request(
-        self, method: str, path: str, body: dict[str, Any] | None = None
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        *,
+        timeout: float | None = None,
     ) -> httpx.Response:
         if self._token is None:
             raise SupervisorError("The Supervisor API is not available")
@@ -93,6 +107,7 @@ class SupervisorClient:
                 f"{self._base_url}{path}",
                 headers={"Authorization": f"Bearer {self._token}"},
                 json=body,
+                timeout=_TIMEOUT if timeout is None else httpx.Timeout(timeout),
             )
         except httpx.HTTPError as exc:
             raise SupervisorError(f"{method} {path} failed: {describe_error(exc)}") from exc

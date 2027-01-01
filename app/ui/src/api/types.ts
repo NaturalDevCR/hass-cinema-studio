@@ -312,8 +312,17 @@ export type BulkBody = { ids: string[]; set: BulkSet };
 export type BulkResult = { updated: number; queued: number };
 
 export type TestSource = "preview" | "render";
-export type TestBody = { target_id: string; source: TestSource };
-export type TestResult = { ok: true; media_content_id: string };
+export type HassCastScreen = { entity_id: string; name: string };
+/** `duration` in seconds, 5 to 86400; without it a video plays to its end, or until stopped if it loops. */
+export type HassCastOptions = { loop: boolean; sound: boolean; duration?: number };
+export type HassCastPlayback = { status: "starting" | "preparing" | "playing" | "unconfirmed" };
+/** A device of the test list, or any HassCast screen by entity ID. `options` are for HassCast only. */
+export type TestBody = ({ target_id: string } | { entity_id: string }) & {
+  source: TestSource;
+  options?: HassCastOptions;
+};
+/** HassCast screens also return the `playback_id` to follow until the screen plays. */
+export type TestResult = { ok: true; media_content_id: string; playback_id?: string };
 
 export type GcResult = { deleted: number; halted_reason: string | null };
 

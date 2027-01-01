@@ -115,6 +115,35 @@ async def test_call_service_posts_to_the_core_proxy():
     await client.aclose()
 
 
+async def test_call_service_can_wait_longer():
+    seen, handler = recorder(httpx.Response(200, json=[]))
+    client = make_client(handler)
+    await client.call_service("media_player", "play_media", {}, timeout=45.0)
+    await client.call_service("media_player", "play_media", {})
+    assert [request.extensions["timeout"]["read"] for request in seen] == [45.0, 10.0]
+    await client.aclose()
+
+
+async def test_render_template_returns_the_text():
+    seen, handler = recorder(httpx.Response(200, text="[1]"))
+    client = make_client(handler)
+    assert await client.render_template("{{ [1] }}") == "[1]"
+    assert (seen[0].method, str(seen[0].url)) == ("POST", "http://supervisor/core/api/template")
+    assert json.loads(seen[0].content) == {"template": "{{ [1] }}"}
+    await client.aclose()
+
+
+async def test_entity_state_reads_one_entity():
+    seen, handler = recorder(httpx.Response(200, json={"state": "playing", "attributes": {}}))
+    client = make_client(handler)
+    assert (await client.entity_state("media_player.a"))["state"] == "playing"
+    assert (seen[0].method, str(seen[0].url)) == (
+        "GET",
+        "http://supervisor/core/api/states/media_player.a",
+    )
+    await client.aclose()
+
+
 async def test_custom_base_url():
     seen, handler = recorder(httpx.Response(200, json={"data": {}}))
     client = SupervisorClient(

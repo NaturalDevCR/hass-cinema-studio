@@ -10,6 +10,8 @@ import type {
   CollectionInput,
   CollectionPatch,
   GcResult,
+  HassCastPlayback,
+  HassCastScreen,
   Job,
   MediaKind,
   NormalizationApplyBody,
@@ -200,6 +202,11 @@ export const ui = {
     /** Source repair: swap in a fully uploaded file (see `uploads`) instead of completing it as a new clip. */
     replaceSource: (id: string, uploadId: string) =>
       api<Clip>(`api/ui/clips/${seg(id)}/source`, send("POST", { upload_id: uploadId })),
+  },
+
+  hasscast: {
+    screens: () => api<HassCastScreen[]>("api/ui/hasscast/screens"),
+    playback: (id: string) => api<HassCastPlayback>(`api/ui/hasscast/playbacks/${seg(id)}`),
   },
 
   uploads: {

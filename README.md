@@ -5,7 +5,7 @@ Cinema Studio is a Supervisor App for importing, editing, rendering and organizi
 ## Features
 
 - **Import from Cinema Collections.** One action (`cinema_studio.import_legacy`) imports clips, collections, processing profiles, seasons, playback history and the exact files that play today, reusing hard links when possible so no extra disk space is needed.
-- **Editor.** Trim, crop, fade in/out, loudness normalization (LUFS profiles) and gain, with poster and filmstrip timeline, preview render and **test on a device** (a `media_player` you choose).
+- **Editor.** Trim, crop, fade in/out, loudness normalization (LUFS profiles) and gain, with poster and filmstrip timeline, preview render and **test on a device** (a `media_player` or a [HassCast](https://github.com/NaturalDevCR/HassCast) screen you choose).
 - **Seasons and collections.** Date-ranged seasons (yearly `MM-DD`, wrapping New Year, priorities) map to collections with `random` (no-repeat rounds), `sequential` or `custom` playback order. A season override select and an optional season entity are available.
 - **Offline-safe selection.** The integration keeps a persisted catalog snapshot, verifies each render file on disk (existence, containment, size) and selects without calling the App.
 - **Trustworthy response.** Every selection describes one immutable render that passed timing and file checks within that call; unknown timing is never returned.
@@ -60,6 +60,8 @@ actions:
   - delay:
       seconds: "{{ clip.duration }}"
 ```
+
+For Google TV screens, see [HassCast screens](docs/automations.md#hasscast-screens-google-tv).
 
 Main response fields (the complete contract is in [Automations](docs/automations.md)):
 

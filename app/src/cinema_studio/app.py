@@ -24,6 +24,7 @@ from .db import Database
 from .errors import ConflictError, InvalidError, NotFoundError
 from .fence import GarbageCollector, GcFence, GcResult
 from .ffmpeg import FfmpegCommandBuilder
+from .hasscast import PlaybackChecks
 from .jobs import JobQueue, render_timeout
 from .legacy import LegacyImporter
 from .models import ProcessingProfileUpdate, utcnow_iso
@@ -103,6 +104,7 @@ def create_app(
         state.uploads = UploadStore(paths, lambda: repo.get_settings().max_upload_mb * 1024 * 1024)
         state.tokens = TokenStore(paths.data_dir / "api_token")
         state.supervisor = supervisor if supervisor is not None else SupervisorClient(None)
+        state.playbacks = PlaybackChecks()
         state.notifier = None
         state.legacy = LegacyImporter(paths, repo, store, state.jobs)
         state.instance_id = _load_instance_id(paths.data_dir / "instance_id")
@@ -201,6 +203,8 @@ async def _start_background_services(app: FastAPI, stack: AsyncExitStack) -> Non
     state = app.state
     supervisor: SupervisorClient = state.supervisor
     _on_exit(stack, "close the Supervisor client", supervisor.aclose)
+
+    _on_exit(stack, "stop the playback checks", state.playbacks.close)
 
     notifier = CatalogNotifier(
         lifecycle.catalog_sender(supervisor), delay=lifecycle.CATALOG_NOTIFY_DELAY

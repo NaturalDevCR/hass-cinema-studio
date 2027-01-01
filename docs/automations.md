@@ -89,6 +89,65 @@ actions:
 
 Preview a pick without changing history: `data: {dry_run: true}`. Force a collection or season for one call: `data: {collection_id: halloween}` or `data: {season: christmas}`.
 
+## HassCast screens (Google TV)
+
+[HassCast](https://github.com/NaturalDevCR/HassCast) shows content on Google TV through Home Assistant. Each screen is a `media_player` that plays what `cinema_studio.select_next_clip` returns. It reads the render from the Media folder, so no public URL is needed. Use the HassCast app 0.7.0, its integration 0.6.0 and the TV app 1.1.0, or later versions.
+
+This script plays the next clip on one or more screens, waits while HassCast prepares it and confirms that it plays:
+
+```yaml
+script:
+  cinema_on_hasscast:
+    alias: Play the next cinema clip on HassCast
+    mode: single
+    variables:
+      screens:
+        - media_player.hasscast_reception
+    sequence:
+      - action: cinema_studio.select_next_clip
+        response_variable: clip
+      - action: media_player.play_media
+        target:
+          entity_id: "{{ screens }}"
+        data:
+          media:
+            media_content_id: "{{ clip.media_content_id }}"
+            media_content_type: "{{ clip.media_content_type }}"
+          # One template, so that a title such as 1917 stays text.
+          extra: "{{ {'title': clip.title[:100], 'loop': false, 'sound': true} }}"
+      # Buffering is valid: HassCast is preparing the file. A conversion can take long.
+      - wait_template: "{{ screens | select('is_state', 'buffering') | list | count == 0 }}"
+        timeout: "01:00:00"
+        continue_on_timeout: false
+      # The script stops here if a screen does not play this clip.
+      - wait_template: >-
+          {{ screens | select('is_state', 'playing')
+             | map('state_attr', 'media_content_id')
+             | select('eq', clip.media_content_id) | list | count == screens | count }}
+        timeout: "00:00:15"
+        continue_on_timeout: false
+      - delay:
+          seconds: "{{ clip.duration }}"
+```
+
+Options in `extra`, all optional:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `loop` | `false` | Repeat the clip. Without `duration`, it repeats until something ends it. |
+| `duration` | The whole clip | Seconds on screen, from 5 to 86400. |
+| `sound` | `true` | Play the audio. |
+| `transition` | `fade` | `cut`, `fade`, `slide`, `wipe` or `zoom`. |
+| `title` | The file name | Text of up to 100 characters. HassCast rejects longer titles and numbers. |
+
+Notes:
+
+- Put several screens in the same action to start them together.
+- While the state is `buffering`, `media_content_id` still names the previous content. Check it only when the state is `playing`.
+- H.264 MP4 renders of up to 1080p need no conversion. For real 4K, set the screen to 4K in HassCast and use a TV that supports the codec. Otherwise HassCast converts the render first.
+- At the end of the clip, the screen returns to its playlist or schedule. To end a clip early, use `hasscast.next`. Do not use `media_player.media_stop` for that: it stops everything and suspends the schedule of the screen.
+- Cinema Studio keeps a replaced render for at least 48 hours, so an edit never removes a file that a screen is still preparing. For a permanent copy in the HassCast library, use `hasscast.import_media`.
+
 ## Validating the response in a projector script
 
 If the selected clip drives expensive or shared hardware (projector, screen, lighting, audio zones), validate the response before using it. Check at least:

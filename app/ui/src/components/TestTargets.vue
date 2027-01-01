@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import type { Settings, TestTarget } from "@/api/types";
+import { useHassCastScreens } from "@/composables/useHassCastScreens";
 import { useSettingsSave } from "@/composables/useSettingsSave";
 import { useI18n } from "@/i18n";
 import { newId } from "@/lib/id";
 const props = defineProps<{ settings: Settings }>();
 const { t } = useI18n();
 const { pending, error, save } = useSettingsSave();
+const { screens, failed: screensFailed, load: loadScreens } = useHassCastScreens();
+onMounted(loadScreens);
 const label = ref("");
 const entity = ref("");
 const validation = ref<string | null>(null);
@@ -18,6 +21,21 @@ watch(
     protectedEntities.value = value;
   },
 );
+const addableScreens = computed(() =>
+  screens.value.filter(
+    (screen) =>
+      !props.settings.protected_entities.includes(screen.entity_id) &&
+      !props.settings.test_targets.some((target) => target.entity_id === screen.entity_id),
+  ),
+);
+/** Fills the form, so the label can still be changed before adding the screen. */
+function pickScreen(event: Event) {
+  const id = (event.target as HTMLSelectElement).value;
+  const screen = addableScreens.value.find((item) => item.entity_id === id);
+  if (!screen) return;
+  entity.value = screen.entity_id;
+  label.value = screen.name;
+}
 function targetIsValid(id: string): boolean {
   if (!/^media_player\.[a-z0-9_]+$/.test(id)) {
     validation.value = t("system.targetOnlyMediaPlayer");
@@ -81,6 +99,21 @@ async function saveProtected() {
       </li>
     </ul>
     <form class="grid gap-2 sm:grid-cols-2" @submit.prevent="add">
+      <label v-if="addableScreens.length" class="text-sm sm:col-span-2">
+        {{ t("system.hasscastScreen") }}
+        <select
+          class="field mt-1 w-full"
+          data-test="hasscast-screen"
+          :value="addableScreens.some((screen) => screen.entity_id === entity) ? entity : ''"
+          @change="pickScreen"
+        >
+          <option value="" disabled>{{ t("system.hasscastChoose") }}</option>
+          <option v-for="screen in addableScreens" :key="screen.entity_id" :value="screen.entity_id">
+            {{ screen.name }}
+          </option>
+        </select>
+      </label>
+      <p v-if="screensFailed" class="text-sm text-muted sm:col-span-2">{{ t("hasscast.loadError") }}</p>
       <label class="text-sm">
         {{ t("system.targetLabel") }}
         <input id="target-label" v-model="label" class="field mt-1" required />
